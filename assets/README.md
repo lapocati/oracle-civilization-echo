@@ -22,8 +22,8 @@ assets/
 | 类型 | 格式 | 示例 |
 |---|---|---|
 | Oracle 主参考 | `oracle/oracle-reference.png` | 已完成 |
-| Oracle UI 裁切 | `oracle/oracle-portrait-ui.png` | 待制作 |
-| Oracle 状态 overlay | `oracle/oracle-overlay-{state}.png` | idle, listening, thinking, speaking, mute |
+| Oracle UI 裁切 | `oracle/oracle-portrait-ui.png` | 已完成 |
+| Oracle 状态 | CSS + 可选局部 overlay | idle / listening / thinking / speaking / mute |
 | 角色头像 | `avatars/avatar-{role}.png` | avatar-farmer.png |
 | 文明背景 | `backgrounds/bg-{stage}.png` | bg-village.png |
 | 四维图标 | `icons/icon-{dimension}.svg` | icon-happiness.svg |
@@ -36,8 +36,8 @@ assets/
 | 状态 | 优先级 | 资产 |
 |---|---|---|
 | 已完成 | P0-A | `oracle/oracle-reference.png` |
-| 待制作 | P0-B | `oracle/oracle-portrait-ui.png` |
-| 待制作 | P0-C | Oracle 五态 overlay ×5 |
+| 已完成 | P0-B | `oracle/oracle-portrait-ui.png` |
+| 待制作 | P0-C | Oracle 五态（CSS filter / mask + 可选局部 overlay，不生成五张完整立绘） |
 | 待制作 | P0-D | 六角色剪影 ×6 |
 | 待制作 | P0-E | 文明背景静帧 ×5–7 |
 | 待制作 | P0-F | 四维图标 ×4 |

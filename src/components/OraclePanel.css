@@ -29,8 +29,8 @@
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
+  align-items: center;
+  justify-content: flex-start;
   overflow: visible;
   z-index: 0;
 }
@@ -42,15 +42,15 @@
 }
 
 .oracle-panel__portrait {
-  height: 105%;
+  height: 108%;
   width: auto;
-  min-width: 95%;
   max-width: none;
   object-fit: contain;
-  object-position: top center;
+  object-position: 18% center;
   display: block;
   position: relative;
   z-index: 1;
+  transform: translateX(-4%);
 }
 
 .oracle-panel__portrait[data-hidden='true'] {
@@ -64,7 +64,7 @@
   right: 0;
   z-index: 2;
   padding: 0.45rem 0.65rem;
-  background: rgba(8, 8, 8, 0.7);
+  background: rgba(8, 8, 8, 0.85);
   border-radius: var(--radius-panel);
   font-size: 0.7rem;
   color: var(--color-text-body);

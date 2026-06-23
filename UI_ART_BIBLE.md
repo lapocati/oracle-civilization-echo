@@ -199,8 +199,8 @@ https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Inter:wght@4
 | 优先级 | 文件名 | 说明 | 风格约束 |
 |---|---|---|---|
 | P0-A | `oracle-reference.png` | Step 1 主图 | **已完成** → `assets/oracle/` |
-| P0-B | `oracle-portrait-ui.png` | 右侧 30% 面板裁切版（透明底） | 保留光环 + 书光；不遮挡面部 |
-| P0-C | `oracle-overlay-{state}.png` ×5 | idle / listening / thinking / speaking / mute | 仅调光环与书页亮度，不改造型 |
+| P0-B | `oracle-portrait-ui.png` | 右侧 30% 面板裁切版（透明底） | **已完成** → `assets/oracle/` |
+| P0-C | Oracle 五态 | idle / listening / thinking / speaking / mute | **CSS filter / mask + 可选局部 overlay**（如 mute 合书）；不生成五张完整立绘 |
 | P0-D | `avatar-{role}.png` ×6 | farmer / scholar / warrior / priest / ruler / merchant | 黑底单色剪影 + 1px 描边；无表情 |
 | P0-E | `bg-{stage}.png` ×5–7 | village → settlement → town → cityState → kingdom → empire → goldenAge / ruins | 宽画幅；中间 50% 为文案安全区 |
 | P0-F | `icon-{dimension}.svg` ×4 | happiness / survival / order / thought | 金线 1px 线框，无填充 |
