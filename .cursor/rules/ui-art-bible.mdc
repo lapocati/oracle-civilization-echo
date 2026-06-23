@@ -1,0 +1,25 @@
+---
+description: 所有 UI 必须严格遵循 UI_ART_BIBLE.md 视觉规范
+globs: "**/*.{tsx,ts,css,scss,vue,html}"
+alwaysApply: true
+---
+
+# UI Art Bible 强制规范
+
+开发任何界面前，必须先阅读项目根目录的 [UI_ART_BIBLE.md](../../UI_ART_BIBLE.md)。
+
+## 必须遵守
+
+1. **颜色**：只使用 `UI_ART_BIBLE.md` §2.1 中定义的 Token（`bg-void`、`gold-primary`、`text-body`、`text-muted`、`danger-decline` 及辅助色）。禁止引入文档外色值。
+2. **字体**：标题用 Cinzel，正文/UI 用 Inter，编年史用 Cormorant Garamond。禁止替换为其他字体。
+3. **布局**：Oracle 区永远固定右侧 30%。主内容行水平比例为 20% | 50% | 30%。
+4. **风格**：边框 `1px rgba(255,255,255,0.08)`，圆角 `12px`，默认过渡 `1s ease`。禁止 bounce、scale 弹跳、渐变按钮、玻璃拟态、高饱和色、蓝紫赛博风、萌系粉色。
+5. **资产**：新 UI 元素先查 `UI_ART_BIBLE.md` §2.5 Asset Backlog 与 `assets/README.md`，优先使用已有资产路径。
+
+## 权威顺序
+
+`UI_ART_BIBLE.md` > PRD 中与之冲突的旧美术描述（如雾蓝几何光体 Oracle、冷色调主色）。
+
+## Oracle 形象
+
+以 `assets/oracle/oracle-reference.png` 为锚点。右侧栏以立绘为视觉重心，UI 不得遮挡面部与光环中心。

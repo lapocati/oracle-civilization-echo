@@ -1,0 +1,34 @@
+:root {
+  --color-bg-void: #080808;
+  --color-gold-primary: #c8a96b;
+  --color-text-body: #e6e3dc;
+  --color-text-muted: #666666;
+  --color-danger-decline: #8e3b3b;
+  --color-gold-glow: rgba(200, 169, 107, 0.35);
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+
+  --bg-atmosphere:
+    radial-gradient(circle at top center, rgba(200, 169, 107, 0.04), transparent 60%),
+    radial-gradient(circle at bottom center, rgba(255, 255, 255, 0.015), transparent 70%),
+    var(--color-bg-void);
+
+  --layout-topbar: 8vh;
+  --layout-chronicle: 8vh;
+  --layout-slots: 8vh;
+  --layout-gap: 0.5vh;
+  --layout-screen-inset: 1vh;
+  --layout-main: calc(
+    100vh - var(--layout-topbar) - var(--layout-chronicle) - var(--layout-slots) -
+      var(--layout-screen-inset) * 2.5 - var(--layout-gap) * 3
+  );
+  --layout-villagers: 20%;
+  --layout-background: 50%;
+  --layout-oracle: 30%;
+
+  --font-title: 'Cinzel', serif;
+  --font-body: 'Inter', sans-serif;
+  --font-chronicle: 'Cormorant Garamond', serif;
+
+  --radius-panel: 12px;
+  --transition-default: 1s ease;
+}

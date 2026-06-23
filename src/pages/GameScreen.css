@@ -1,0 +1,19 @@
+.game-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  padding: var(--layout-screen-inset) 0 calc(var(--layout-screen-inset) * 1.5);
+  gap: var(--layout-gap);
+  background: transparent;
+  overflow: hidden;
+}
+
+.game-screen__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  overflow: hidden;
+}

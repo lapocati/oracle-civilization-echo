@@ -1,0 +1,39 @@
+.villager-panel {
+  width: var(--layout-villagers);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.25rem 1rem;
+  background: var(--color-bg-void);
+  border-top: none;
+  border-bottom: none;
+}
+
+.villager-panel__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.villager-panel__avatar {
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.villager-panel__role {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-gold-primary);
+}
+
+.villager-panel__quote {
+  font-size: 0.8rem;
+  color: var(--color-text-body);
+  line-height: 1.45;
+  font-style: italic;
+}

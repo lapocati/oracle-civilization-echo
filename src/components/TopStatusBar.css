@@ -1,0 +1,42 @@
+.top-status-bar {
+  height: var(--layout-topbar);
+  min-height: var(--layout-topbar);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex-shrink: 0;
+  padding: 0 1.5rem;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  background: var(--color-bg-void);
+}
+
+.top-status-bar__item {
+  flex: 1;
+  max-width: 14rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.top-status-bar__label {
+  font-size: 0.65rem;
+  font-weight: 400;
+  color: var(--color-gold-primary);
+  line-height: 1.2;
+}
+
+.top-status-bar__track {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.top-status-bar__fill {
+  height: 100%;
+  background: var(--color-gold-primary);
+  border-radius: 1px;
+  transition: var(--transition-default);
+}
