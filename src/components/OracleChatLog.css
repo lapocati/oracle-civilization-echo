@@ -1,0 +1,51 @@
+.oracle-chat-log {
+  position: absolute;
+  top: 0.5rem;
+  left: 0;
+  right: 0;
+  bottom: 0.5rem;
+  z-index: 5;
+  background: rgba(8, 8, 8, 0.75);
+  border-radius: var(--radius-panel);
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.oracle-chat-log__scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.oracle-chat-log__msg {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  max-width: 90%;
+}
+
+.oracle-chat-log__msg--oracle {
+  align-self: flex-start;
+  color: var(--color-text-body);
+}
+
+.oracle-chat-log__msg--player {
+  align-self: flex-end;
+  text-align: right;
+  color: var(--color-gold-primary);
+}
+
+.oracle-chat-log__role {
+  display: block;
+  font-size: 0.55rem;
+  color: var(--color-text-muted);
+  margin-bottom: 0.15rem;
+  letter-spacing: 0.08em;
+}
+
+.oracle-chat-log__msg p {
+  margin: 0;
+}

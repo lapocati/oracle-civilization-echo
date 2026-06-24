@@ -1,0 +1,27 @@
+.ui-button {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--color-text-body);
+  background: var(--color-bg-void);
+  border: 1px solid var(--color-gold-primary);
+  border-radius: var(--radius-panel);
+  padding: 0.45rem 1.25rem;
+  cursor: pointer;
+  transition: var(--transition-default);
+  letter-spacing: 0.08em;
+}
+
+.ui-button:hover:not(:disabled) {
+  box-shadow: 0 0 12px var(--color-gold-glow);
+  color: var(--color-gold-primary);
+}
+
+.ui-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ui-button--compact {
+  font-size: 0.75rem;
+  padding: 0.35rem 0.9rem;
+}

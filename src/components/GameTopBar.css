@@ -1,0 +1,36 @@
+.game-top-bar {
+  height: var(--layout-topbar);
+  min-height: var(--layout-topbar);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  background: var(--color-bg-void);
+  border-left: none;
+  border-right: none;
+}
+
+.game-top-bar__action {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  color: var(--color-text-body);
+  background: transparent;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-panel);
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+  transition: var(--transition-default);
+}
+
+.game-top-bar__action:hover {
+  color: var(--color-gold-primary);
+  border-color: var(--color-gold-primary);
+}
+
+.game-top-bar__center {
+  flex: 1;
+}
+
+.game-top-bar__action--right {
+  margin-left: auto;
+}

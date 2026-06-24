@@ -1,3 +1,4 @@
+import { useGame } from '../context/GameContext';
 import bgVillage from '@assets/backgrounds/bg-village.png';
 import './WorldPanel.css';
 
@@ -6,6 +7,12 @@ function hideBrokenImage(event: React.SyntheticEvent<HTMLImageElement>) {
 }
 
 export default function WorldPanel() {
+  const { currentEvents, autoRevealing, revealedSteps } = useGame();
+
+  const showEvents =
+    !autoRevealing ||
+    revealedSteps.has('events');
+
   return (
     <section className="world-panel">
       <div className="world-panel__bg">
@@ -17,13 +24,14 @@ export default function WorldPanel() {
           onError={hideBrokenImage}
         />
       </div>
-      <div className="world-panel__overlay">
-        <h2 className="world-panel__title font-title">THE FIRST AGE</h2>
-        <p className="world-panel__era font-title">THE AGE OF SETTLEMENT</p>
-        <p className="world-panel__subtitle">
-          People gather beneath the ancient ring.
-        </p>
-      </div>
+      {showEvents && (
+        <div
+          className={`world-panel__events ${autoRevealing && revealedSteps.has('events') ? 'world-panel__events--reveal' : ''}`}
+        >
+          <p className="world-panel__event-line">{currentEvents[0]}</p>
+          <p className="world-panel__event-line">{currentEvents[1]}</p>
+        </div>
+      )}
     </section>
   );
 }

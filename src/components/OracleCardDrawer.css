@@ -1,0 +1,111 @@
+.oracle-card-drawer {
+  flex-shrink: 0;
+  background: var(--color-bg-void);
+  border-left: none;
+  border-right: none;
+  transition: var(--transition-default);
+  z-index: 12;
+  position: relative;
+}
+
+.oracle-card-drawer--expanded {
+  min-height: 16vh;
+}
+
+.oracle-card-drawer__input-row {
+  padding: 0 1rem 0.5rem;
+}
+
+.oracle-card-drawer__input {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--color-text-body);
+  background: var(--color-bg-void);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-panel);
+  padding: 0.5rem 0.75rem;
+  outline: none;
+  transition: var(--transition-default);
+}
+
+.oracle-card-drawer__input:focus {
+  border-color: var(--color-gold-primary);
+}
+
+.oracle-card-drawer__input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.oracle-card-drawer__collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 3.5vh;
+  min-height: 2rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.oracle-card-drawer__chevron {
+  color: var(--color-gold-primary);
+  transform: rotate(90deg);
+  font-size: 1rem;
+}
+
+.oracle-card-drawer__body {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  min-height: 12vh;
+}
+
+.oracle-card-drawer__cards {
+  flex: 1;
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.oracle-card-drawer__card {
+  flex: 1;
+  min-width: 0;
+  min-height: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  cursor: pointer;
+  color: var(--color-text-body);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: center;
+  transition: var(--transition-default);
+}
+
+.oracle-card-drawer__card:disabled {
+  cursor: not-allowed;
+}
+
+.oracle-card-drawer__card-text {
+  position: relative;
+  z-index: 1;
+}
+
+.oracle-card-drawer__card-hint {
+  position: relative;
+  z-index: 1;
+  font-size: 0.65rem;
+  color: var(--color-text-muted);
+}
+
+.oracle-card-drawer__card--silence {
+  flex: 0.7;
+}

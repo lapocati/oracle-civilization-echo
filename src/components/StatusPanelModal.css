@@ -1,0 +1,120 @@
+.status-panel-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.status-panel-modal__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 8, 0.75);
+  border: none;
+  cursor: pointer;
+}
+
+.status-panel-modal__panel {
+  position: relative;
+  z-index: 1;
+  width: min(70vw, 42rem);
+  max-height: 80vh;
+  overflow-y: auto;
+  background: var(--color-bg-void);
+  border-radius: var(--radius-panel);
+  padding: 1.5rem 1.75rem;
+}
+
+.status-panel-modal__close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  transition: var(--transition-default);
+}
+
+.status-panel-modal__close:hover {
+  color: var(--color-gold-primary);
+}
+
+.status-panel-modal__title {
+  font-size: 0.85rem;
+  color: var(--color-gold-primary);
+  letter-spacing: 0.14em;
+  margin: 0 0 1rem;
+}
+
+.status-panel-modal__section {
+  margin-bottom: 1.25rem;
+}
+
+.status-panel-modal__heading {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--color-gold-primary);
+  letter-spacing: 0.1em;
+  margin: 0 0 0.5rem;
+}
+
+.status-panel-modal__label {
+  color: var(--color-text-muted);
+  margin-right: 0.5rem;
+}
+
+.status-panel-modal__section p {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--color-text-body);
+  margin: 0.25rem 0;
+  line-height: 1.5;
+}
+
+.status-panel-modal__tendency {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+}
+
+.status-panel-modal__tendency-name {
+  width: 4.5rem;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.status-panel-modal__tendency-bar {
+  color: var(--color-gold-primary);
+  letter-spacing: 0.05em;
+}
+
+.status-panel-modal__list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  color: var(--color-text-body);
+  line-height: 1.55;
+}
+
+.status-panel-modal__list--chronicle {
+  font-family: var(--font-chronicle);
+  font-style: italic;
+}
+
+.status-panel-modal__muted {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin: 0;
+}

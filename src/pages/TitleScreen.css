@@ -1,0 +1,36 @@
+.title-screen {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-atmosphere);
+}
+
+.title-screen__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+  padding: 2rem;
+}
+
+.title-screen__brand {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  color: var(--color-gold-primary);
+  letter-spacing: 0.18em;
+}
+
+.title-screen__subtitle {
+  font-size: 1.25rem;
+  color: var(--color-text-body);
+  letter-spacing: 0.2em;
+}
+
+.title-screen__desc {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  max-width: 20rem;
+  margin-bottom: 0.5rem;
+}

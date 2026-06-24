@@ -17,3 +17,10 @@
   align-items: stretch;
   overflow: hidden;
 }
+
+.game-screen__world-wrap {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}

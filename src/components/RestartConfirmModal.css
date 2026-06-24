@@ -1,0 +1,45 @@
+.restart-confirm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.restart-confirm-modal__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 8, 0.75);
+}
+
+.restart-confirm-modal__panel {
+  position: relative;
+  z-index: 1;
+  width: min(90vw, 24rem);
+  background: var(--color-bg-void);
+  border-radius: var(--radius-panel);
+  padding: 1.5rem;
+}
+
+.restart-confirm-modal__title {
+  font-size: 0.85rem;
+  color: var(--color-gold-primary);
+  letter-spacing: 0.12em;
+  margin: 0 0 0.75rem;
+}
+
+.restart-confirm-modal__text {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--color-text-body);
+  line-height: 1.5;
+  margin: 0 0 1.25rem;
+}
+
+.restart-confirm-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}

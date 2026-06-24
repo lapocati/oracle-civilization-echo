@@ -1,0 +1,52 @@
+.gold-frame-card {
+  position: relative;
+  background: var(--color-bg-void);
+  border: 1px solid rgba(200, 169, 107, 0.9);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px rgba(200, 169, 107, 0.3),
+    0 0 10px rgba(200, 169, 107, 0.08);
+}
+
+.gold-frame-card::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--color-gold-primary);
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.gold-frame-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top left / 6px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top left / 1px 6px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top right / 6px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top right / 1px 6px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom left / 6px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom left / 1px 6px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom right / 6px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom right / 1px 6px no-repeat;
+  opacity: 0.7;
+}
+
+.gold-frame-card--selected {
+  box-shadow:
+    inset 0 0 0 1px var(--color-gold-primary),
+    0 0 16px var(--color-gold-glow);
+}
+
+.gold-frame-card--disabled {
+  opacity: 0.4;
+  border-color: var(--color-text-muted);
+}
+
+.gold-frame-card--removed {
+  border-style: dashed;
+  border-color: var(--color-text-muted);
+  opacity: 0.55;
+}

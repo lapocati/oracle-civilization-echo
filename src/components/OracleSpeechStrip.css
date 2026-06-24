@@ -1,0 +1,36 @@
+.oracle-speech-strip {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  z-index: 2;
+  padding: 0.5rem 0.65rem;
+  background: rgba(8, 8, 8, 0.85);
+  border-radius: var(--radius-panel);
+  font-size: 0.7rem;
+  color: var(--color-text-body);
+  line-height: 1.4;
+  text-align: center;
+  transition: opacity 1s ease;
+}
+
+.oracle-speech-strip p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+
+.oracle-speech-strip--reveal {
+  animation: oracle-strip-fade 1s ease;
+}
+
+@keyframes oracle-strip-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

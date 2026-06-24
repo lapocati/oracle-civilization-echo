@@ -1,24 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
-import { debugLog } from '../debug/layoutProbe';
+import { ROLE_BORDER_COLORS, ROLE_LABELS } from '../demo/presetScripts';
+import type { CharacterRole } from '../game';
+import { useGame } from '../context/GameContext';
 import './VillagerPanel.css';
-
-const VILLAGERS = [
-  {
-    role: 'Farmer',
-    quote: 'The harvest grows weaker.',
-    borderColor: '#B8860B',
-  },
-  {
-    role: 'Priest',
-    quote: 'The rites feel heavier each dawn.',
-    borderColor: '#E8E4D9',
-  },
-  {
-    role: 'Scholar',
-    quote: 'The old texts offer no answers.',
-    borderColor: '#4A6FA5',
-  },
-] as const;
 
 function VillagerAvatar({ borderColor }: { borderColor: string }) {
   return (
@@ -46,34 +29,40 @@ function VillagerAvatar({ borderColor }: { borderColor: string }) {
 }
 
 export default function VillagerPanel() {
-  const panelRef = useRef<HTMLElement>(null);
-
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    if (!panel) return;
-
-    // #region agent log
-    debugLog(
-      'VillagerPanel.tsx:probeLayout',
-      'villager panel probe',
-      {
-        svgCount: panel.querySelectorAll('svg.villager-panel__avatar').length,
-        imgCount: panel.querySelectorAll('img').length,
-      },
-      'D',
-    );
-    // #endregion
-  }, []);
+  const { currentVillagers, autoRevealing, revealedSteps } = useGame();
+  const showVillagers =
+    !autoRevealing ||
+    revealedSteps.has('villagers') ||
+    currentVillagers.length > 0;
+  const visible = showVillagers && currentVillagers.length > 0;
 
   return (
-    <aside className="villager-panel border-subtle" ref={panelRef}>
-      {VILLAGERS.map((villager) => (
-        <article key={villager.role} className="villager-panel__card">
-          <VillagerAvatar borderColor={villager.borderColor} />
-          <h3 className="villager-panel__role font-title">{villager.role}</h3>
-          <p className="villager-panel__quote">&ldquo;{villager.quote}&rdquo;</p>
-        </article>
-      ))}
+    <aside
+      className={`villager-panel border-subtle ${visible ? 'villager-panel--visible' : ''} ${autoRevealing && revealedSteps.has('villagers') ? 'villager-panel--reveal' : ''}`}
+    >
+      {visible &&
+        currentVillagers.map((villager, index) => (
+          <article
+            key={`${villager.role}-${index}`}
+            className="villager-panel__card"
+            style={{ animationDelay: `${index * 0.3}s` }}
+          >
+            <VillagerAvatar
+              borderColor={
+                ROLE_BORDER_COLORS[villager.role as CharacterRole]
+              }
+            />
+            <h3 className="villager-panel__role font-title">
+              {ROLE_LABELS[villager.role as CharacterRole]}
+            </h3>
+            <p className="villager-panel__quote">
+              &ldquo;{villager.lineText}&rdquo;
+            </p>
+          </article>
+        ))}
+      {!visible && (
+        <p className="villager-panel__empty">村民正在聚集……</p>
+      )}
     </aside>
   );
 }

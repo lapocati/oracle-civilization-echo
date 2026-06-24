@@ -79,5 +79,34 @@
   color: var(--color-text-body);
   text-align: center;
   line-height: 1.3;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  font-family: var(--font-body);
+  text-transform: none;
+}
+
+.oracle-slots-panel__label--muted {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.oracle-slots-panel__card--empty {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+
+.oracle-slots-panel--reveal {
+  animation: slots-fade 1s ease;
+}
+
+@keyframes slots-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.oracle-slots-panel__card--hidden {
+  opacity: 0.3;
 }
