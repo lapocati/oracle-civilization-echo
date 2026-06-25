@@ -71,15 +71,25 @@ ${formatEvents(events)}
 export function buildOracleSpeechPrompt(
   currentOracleSeed: OracleSeed,
   events: [GeneratedEvent, GeneratedEvent],
-  isMythicRelease: boolean,
-  includeSceneGuide: boolean,
+  options: {
+    isMythicRelease: boolean;
+    includeSceneGuide: boolean;
+    stageChanged?: boolean;
+    previousStage?: string;
+    newStage?: string;
+  },
 ): string {
   const extras: string[] = [];
-  if (isMythicRelease) {
+  if (options.isMythicRelease) {
     extras.push('追加一句神话化转折点提示，如："见证者，有些事情已经无法回到过去了。"');
   }
-  if (includeSceneGuide) {
+  if (options.includeSceneGuide) {
     extras.push('附带一句场景化引导（≤1句），提到的群体必须是事件中已出现的，不暗示具体价值观方向。');
+  }
+  if (options.stageChanged && options.previousStage && options.newStage) {
+    extras.push(
+      `文明阶段从「${options.previousStage}」进入「${options.newStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止「你应该…」类建议；可参考秩序型/自由型/沉默型见证者示例）。`,
+    );
   }
 
   return `你是神谕者——最后一个永远记得见证者的信徒。撰写 STEP7 总结发言。
@@ -210,9 +220,40 @@ ${formatEvents(events)}
 当前回合数：${roundNumber}`;
 }
 
+export function buildMythicEchoVillagerPrompt(
+  events: [GeneratedEvent, GeneratedEvent],
+  perspective: string,
+): string {
+  return `你是村民发言生成器。生成 1 条「神话化回声」村民发言——上一轮文明经历了神话化转折点，本轮额外追加此条。
+
+【本轮事件】
+${formatEvents(events)}
+
+【身份视角】
+${perspective}
+
+【约束】
+- 1 条，≤60 字（含标点）
+- 讲述「转折点」带来的感受，语气与日常事件反应不同
+- 必须可追溯至 eventSummary，遵守叙事一致性锁
+- 禁止身份自称，禁止元叙事
+
+输出 JSON：
+{
+  "speeches": [
+    { "text": "...", "perspective": "${perspective}", "triggerReason": "神话化回声" }
+  ]
+}`;
+}
+
 export function buildSilenceOracleSpeechPrompt(
   events: [GeneratedEvent, GeneratedEvent],
   consecutiveSilenceCount: number,
+  options?: {
+    stageChanged?: boolean;
+    previousStage?: string;
+    newStage?: string;
+  },
 ): string {
   const toneGuide =
     consecutiveSilenceCount >= 5
@@ -220,6 +261,13 @@ export function buildSilenceOracleSpeechPrompt(
       : consecutiveSilenceCount >= 3
         ? '语气：温和中带一点寂寞。'
         : '语气：温和，提及沉默，不催促。';
+
+  const extras: string[] = [];
+  if (options?.stageChanged && options.previousStage && options.newStage) {
+    extras.push(
+      `文明阶段从「${options.previousStage}」进入「${options.newStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止建议）。`,
+    );
+  }
 
   return `你是神谕者。沉默轮 STEP7 总结发言。
 
@@ -229,6 +277,7 @@ export function buildSilenceOracleSpeechPrompt(
 - 禁止直接评价玩家本人
 
 ${toneGuide}
+${extras.length ? `\n【额外要求】\n${extras.join('\n')}` : ''}
 
 【本轮事件】
 ${formatEvents(events)}

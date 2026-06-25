@@ -181,6 +181,11 @@ export interface Layer3Flags {
   includeSceneGuide: boolean;
   isSilenceRound?: boolean;
   consecutiveSilenceCount?: number;
+  includeMythicEcho?: boolean;
+  mythicEchoPerspective?: string;
+  stageChanged?: boolean;
+  previousStage?: string;
+  newStage?: string;
 }
 
 export interface GenerateNarrativeRequest {

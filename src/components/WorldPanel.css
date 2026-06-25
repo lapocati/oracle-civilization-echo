@@ -53,6 +53,21 @@
   transition: opacity 1s ease;
 }
 
+.world-panel__event-row {
+  position: relative;
+  pointer-events: auto;
+}
+
+.world-panel__event-row--interactive {
+  cursor: default;
+}
+
+.world-panel__event-row--interactive .world-panel__event-line {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.12);
+  text-underline-offset: 0.2em;
+}
+
 .world-panel__event-line {
   font-family: var(--font-body);
   font-size: clamp(0.8rem, 1.2vw, 0.95rem);

@@ -102,6 +102,38 @@ async function main() {
     (l3.data.traitDescriptions as string[])?.join(' / '),
   );
 
+  console.log('\n=== Layer 3: mythic echo + stage change flags ===');
+  const l3Extended = await post<{ ok: boolean; data: Record<string, unknown> }>(
+    '/api/cycle/generate-narrative',
+    {
+      currentOracleSeed: seed,
+      events: l2.data.events,
+      hiddenState: INITIAL_HIDDEN_STATE,
+      roundNumber: 2,
+      unlockedPerspectives: ['农夫', '工匠', '游商'],
+      flags: {
+        villagerCount: 1,
+        perspectives: ['农夫'],
+        isMythicRelease: true,
+        includeSceneGuide: true,
+        includeMythicEcho: true,
+        mythicEchoPerspective: '游商',
+        stageChanged: true,
+        previousStage: '萌芽时代',
+        newStage: '律法时代',
+      },
+    },
+  );
+  const speeches = l3Extended.data.villagerSpeeches as {
+    triggerReason: string;
+    perspective: string;
+  }[];
+  console.log('Villager count (with echo):', speeches?.length);
+  console.log(
+    'Echo speech:',
+    speeches?.find((s) => s.triggerReason === '神话化回声')?.perspective,
+  );
+
   console.log('\n=== Recommend: cards ===');
   const rec = await post<{ ok: boolean; data: Record<string, unknown> }>(
     '/api/recommend/cards',

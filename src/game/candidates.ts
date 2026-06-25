@@ -1,5 +1,9 @@
 import type { OracleCategory, RecommendCardsResponse } from '@shared/types';
-import { pickRandomTemplate } from './oracleTemplates';
+import {
+  ORACLE_TEMPLATES,
+  pickRandomTemplate,
+  type OracleTemplate,
+} from './oracleTemplates';
 import { recommendCards } from './cycleApi';
 
 export type CandidateCardSource = 'template' | 'recommend2' | 'recommend3';
@@ -10,6 +14,123 @@ export interface CandidateCard {
   category: OracleCategory;
   source: CandidateCardSource;
   templateId?: string;
+}
+
+const TEMPLATE_TEXTS = new Set(ORACLE_TEMPLATES.map((t) => t.oracle_text));
+
+export function hasDistinctCategories(cards: CandidateCard[]): boolean {
+  const cats = cards.map((c) => c.category);
+  return new Set(cats).size === cats.length;
+}
+
+export function hasDistinctTexts(cards: CandidateCard[]): boolean {
+  const texts = cards.map((c) => c.displayText.trim());
+  return new Set(texts).size === texts.length;
+}
+
+export function isValidCandidateSet(cards: CandidateCard[]): boolean {
+  return (
+    cards.length === 3 &&
+    hasDistinctCategories(cards) &&
+    hasDistinctTexts(cards)
+  );
+}
+
+function buildTemplateFallback(
+  excludeCategories: OracleCategory[],
+  excludeTexts: string[],
+): { card2: RecommendCardsResponse['card2']; card3: RecommendCardsResponse['card3'] } {
+  const usedTexts = new Set(excludeTexts);
+  const usedCats = [...excludeCategories];
+
+  const pickFallback = (): OracleTemplate => {
+    const pool = ORACLE_TEMPLATES.filter(
+      (t) =>
+        !usedCats.includes(t.category) && !usedTexts.has(t.oracle_text),
+    );
+    if (pool.length === 0) {
+      throw new Error('No fallback template available');
+    }
+    const t = pool[Math.floor(Math.random() * pool.length)]!;
+    usedCats.push(t.category);
+    usedTexts.add(t.oracle_text);
+    return t;
+  };
+
+  const t2 = pickFallback();
+  const t3 = pickFallback();
+
+  return {
+    card2: {
+      recommended_oracle: t2.oracle_text,
+      seed_oracle_id: t2.id,
+      relation: 'deepen',
+      rationale: '',
+      category: t2.category,
+    },
+    card3: {
+      recommended_oracle: t3.oracle_text,
+      responds_to: '',
+      stance: 'counterbalance',
+      rationale: '',
+      category: t3.category,
+    },
+  };
+}
+
+function toCandidateCards(
+  card1: OracleTemplate,
+  card2Data: RecommendCardsResponse['card2'],
+  card3Data: RecommendCardsResponse['card3'],
+): CandidateCard[] {
+  return [
+    {
+      id: `tpl-${card1.id}`,
+      displayText: card1.oracle_text,
+      category: card1.category,
+      source: 'template',
+      templateId: card1.id,
+    },
+    {
+      id: `rec2-${card2Data.seed_oracle_id}`,
+      displayText: card2Data.recommended_oracle,
+      category: card2Data.category,
+      source: 'recommend2',
+    },
+    {
+      id: `rec3-${Date.now()}`,
+      displayText: card3Data.recommended_oracle,
+      category: card3Data.category,
+      source: 'recommend3',
+    },
+  ];
+}
+
+function normalizeRecommendData(
+  card2Data: RecommendCardsResponse['card2'],
+  card3Data: RecommendCardsResponse['card3'],
+  card1: OracleTemplate,
+): RecommendCardsResponse | null {
+  const texts = new Set([
+    card1.oracle_text,
+    card2Data.recommended_oracle.trim(),
+    card3Data.recommended_oracle.trim(),
+  ]);
+  const cats = new Set([
+    card1.category,
+    card2Data.category,
+    card3Data.category,
+  ]);
+
+  if (texts.size < 3 || cats.size < 3) return null;
+
+  for (const text of [card2Data.recommended_oracle, card3Data.recommended_oracle]) {
+    if (TEMPLATE_TEXTS.has(text.trim()) && text.trim() !== card1.oracle_text) {
+      return null;
+    }
+  }
+
+  return { card2: card2Data, card3: card3Data };
 }
 
 export function buildInitialCandidates(): CandidateCard[] {
@@ -34,62 +155,39 @@ export async function buildNextCandidates(input: {
   traitDescriptions: string[];
   latestEventSummary: string;
 }): Promise<CandidateCard[]> {
-  const card1 = pickRandomTemplate();
-  const exclude: OracleCategory[] = [card1.category];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const card1 = pickRandomTemplate();
+    const exclude: OracleCategory[] = [card1.category];
 
-  let card2Data: RecommendCardsResponse['card2'];
-  let card3Data: RecommendCardsResponse['card3'];
+    let card2Data: RecommendCardsResponse['card2'];
+    let card3Data: RecommendCardsResponse['card3'];
 
-  try {
-    const rec = await recommendCards({
-      activeOracleWindow: input.activeWindow.filter((s) => s.isActive),
-      traitDescriptions: input.traitDescriptions,
-      latestEventSummary: input.latestEventSummary,
-      excludeCategories: exclude,
-    });
-    card2Data = rec.card2;
-    card3Data = rec.card3;
-  } catch {
-    const t2 = pickRandomTemplate(exclude);
-    exclude.push(t2.category);
-    const t3 = pickRandomTemplate(exclude);
-    card2Data = {
-      recommended_oracle: t2.oracle_text,
-      seed_oracle_id: t2.id,
-      relation: 'deepen',
-      rationale: '',
-      category: t2.category,
-    };
-    card3Data = {
-      recommended_oracle: t3.oracle_text,
-      responds_to: input.latestEventSummary.slice(0, 20),
-      stance: 'counterbalance',
-      rationale: '',
-      category: t3.category,
-    };
+    try {
+      const rec = await recommendCards({
+        activeOracleWindow: input.activeWindow.filter((s) => s.isActive),
+        traitDescriptions: input.traitDescriptions,
+        latestEventSummary: input.latestEventSummary,
+        excludeCategories: exclude,
+      });
+      const normalized = normalizeRecommendData(rec.card2, rec.card3, card1);
+      if (!normalized) continue;
+      card2Data = normalized.card2;
+      card3Data = normalized.card3;
+    } catch {
+      try {
+        const fb = buildTemplateFallback(exclude, [card1.oracle_text]);
+        card2Data = fb.card2;
+        card3Data = fb.card3;
+      } catch {
+        continue;
+      }
+    }
+
+    const cards = toCandidateCards(card1, card2Data, card3Data);
+    if (isValidCandidateSet(cards)) return cards;
   }
 
-  return [
-    {
-      id: `tpl-${card1.id}`,
-      displayText: card1.oracle_text,
-      category: card1.category,
-      source: 'template',
-      templateId: card1.id,
-    },
-    {
-      id: `rec2-${card2Data.seed_oracle_id}`,
-      displayText: card2Data.recommended_oracle,
-      category: card2Data.category,
-      source: 'recommend2',
-    },
-    {
-      id: `rec3-${Date.now()}`,
-      displayText: card3Data.recommended_oracle,
-      category: card3Data.category,
-      source: 'recommend3',
-    },
-  ];
+  return buildInitialCandidates();
 }
 
 export function isSilenceChoice(choice: string): boolean {

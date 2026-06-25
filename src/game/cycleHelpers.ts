@@ -56,6 +56,15 @@ export function pickPerspectivesForRound(
   return picked;
 }
 
+export function pickMythicEchoPerspective(
+  unlocked: string[],
+  usedPerspectives: string[],
+): string {
+  const pool = unlocked.filter((p) => !usedPerspectives.includes(p));
+  const source = pool.length > 0 ? pool : unlocked;
+  return source[Math.floor(Math.random() * source.length)] ?? '农夫';
+}
+
 export function generatedEventsToCivilization(
   events: [GeneratedEvent, GeneratedEvent],
   now = Date.now(),

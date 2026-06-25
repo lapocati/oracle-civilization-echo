@@ -17,6 +17,7 @@ import type {
   OracleSeed,
   WorldStatePanelSnapshot,
 } from '@shared/types';
+import { buildPlaceholderMemoryTree } from '@shared/memoryTreeFallback';
 import {
   OPENING_ORACLE_SPEECH,
   applySilencePressure,
@@ -27,6 +28,7 @@ import {
   buildWorldStateSnapshot,
   computePreRoundPressure,
   computeVillagerCount,
+  computeDivineTitle,
   createInitialHiddenState,
   createInitialStageState,
   evaluateStageTransition,
@@ -41,6 +43,7 @@ import {
   normalizeOracle,
   ORACLE_TEMPLATE_MAP,
   pickOracleFallbackSpeech,
+  pickMythicEchoPerspective,
   pickPerspectivesForRound,
   processLayer2Result,
   pushOracleSeed,
@@ -389,7 +392,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
         unlockedPerspectives: syncState.perspectives,
       });
       setStatusSnapshot({ ...snap, tendencies: snap.tendencies });
-      if (layer3.traitDescriptions.length) {
+      if (syncState.title) {
+        setCurrentTitle(syncState.title);
+      } else if (layer3.traitDescriptions.length) {
         setCurrentTitle(snap.currentTitle);
       }
 
@@ -436,18 +441,28 @@ export function GameProvider({ children }: { children: ReactNode }) {
         isSilenceRound: true,
       });
     } catch {
+      const e1Summary = '人们开始回头翻找旧的神谕。';
+      const e2Summary = '祭司阶层在古卷中寻找解释。';
       layer2 = {
         events: [
           {
-            eventSummary: '人们开始回头翻找旧的神谕。',
+            eventSummary: e1Summary,
             misinterpretationRationale: '沉默中被过度解读。',
-            memoryTreeNodes: [],
+            memoryTreeNodes: buildPlaceholderMemoryTree(
+              activeWindow,
+              e1Summary,
+              true,
+            ),
             isMythicEvent: false,
           },
           {
-            eventSummary: '祭司阶层在古卷中寻找解释。',
+            eventSummary: e2Summary,
             misinterpretationRationale: '旧谕被重新诵读。',
-            memoryTreeNodes: [],
+            memoryTreeNodes: buildPlaceholderMemoryTree(
+              activeWindow,
+              e2Summary,
+              true,
+            ),
             isMythicEvent: false,
           },
         ],
@@ -478,13 +493,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
       hadMythicRelease: layer2.isMythicRelease,
     });
     setStageState(transition.stageState);
+    const newPerspectives = transition.stageChanged
+      ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
+      : unlockedPerspectives;
     if (transition.stageChanged) {
-      setUnlockedPerspectives((prev) =>
-        unlockPerspectivesForStage(prev, transition.newStage),
-      );
+      setUnlockedPerspectives(newPerspectives);
     }
 
-    const perspectives = pickPerspectivesForRound(unlockedPerspectives, 1);
+    const includeMythicEcho = pendingMythicEcho;
+    if (includeMythicEcho) {
+      setPendingMythicEcho(false);
+    }
+
+    const perspectives = pickPerspectivesForRound(newPerspectives, 1);
+    const mythicEchoPerspective = includeMythicEcho
+      ? pickMythicEchoPerspective(newPerspectives, perspectives)
+      : undefined;
+
+    let titleForSync = currentTitle;
+    if (transition.stageChanged) {
+      const newTitle = computeDivineTitle(
+        stateAfterSilence,
+        fullOracleHistory,
+      );
+      setCurrentTitle(newTitle);
+      titleForSync = newTitle;
+    }
 
     let layer3;
     try {
@@ -492,7 +526,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         events: layer2.events,
         hiddenState: stateAfterSilence,
         roundNumber: nextRound,
-        unlockedPerspectives,
+        unlockedPerspectives: newPerspectives,
         flags: {
           villagerCount: 1,
           perspectives,
@@ -500,6 +534,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
           includeSceneGuide: false,
           isSilenceRound: true,
           consecutiveSilenceCount: consecutiveSilenceCount + 1,
+          includeMythicEcho,
+          mythicEchoPerspective,
+          stageChanged: transition.stageChanged,
+          previousStage: stageState.currentStage,
+          newStage: transition.newStage,
         },
       });
     } catch {
@@ -537,10 +576,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         chronicle: [...chronicleEntries, layer3.chronicle],
         window: oracleWindow,
         oracleHist: fullOracleHistory,
-        perspectives: transition.stageChanged
-          ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
-          : unlockedPerspectives,
-        title: currentTitle,
+        perspectives: newPerspectives,
+        title: titleForSync,
       },
     );
 
@@ -565,6 +602,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     traitDescriptions,
     applyLayer3AndSync,
     finishRound,
+    pendingMythicEcho,
   ]);
 
   const runOracleRound = useCallback(
@@ -627,18 +665,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
           isSilenceRound: false,
         });
       } catch {
+        const e1Summary = `人们开始以新的方式理解「${currentSeed.oracle_text}」。`;
+        const e2Summary = '村落里流传着与此相关的议论。';
+        const fallbackWindow = getActiveWindow(nextWindow);
         layer2 = {
           events: [
             {
-              eventSummary: `人们开始以新的方式理解「${currentSeed.oracle_text}」。`,
+              eventSummary: e1Summary,
               misinterpretationRationale: '神谕被字面理解。',
-              memoryTreeNodes: [],
+              memoryTreeNodes: buildPlaceholderMemoryTree(
+                fallbackWindow,
+                e1Summary,
+              ),
               isMythicEvent: false,
             },
             {
-              eventSummary: '村落里流传着与此相关的议论。',
+              eventSummary: e2Summary,
               misinterpretationRationale: '不同群体产生分歧性解读。',
-              memoryTreeNodes: [],
+              memoryTreeNodes: buildPlaceholderMemoryTree(
+                fallbackWindow,
+                e2Summary,
+              ),
               isMythicEvent: false,
             },
           ],
@@ -668,10 +715,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
         hadMythicRelease: layer2.isMythicRelease,
       });
       setStageState(transition.stageState);
+      const newPerspectives = transition.stageChanged
+        ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
+        : unlockedPerspectives;
       if (transition.stageChanged) {
-        setUnlockedPerspectives((prev) =>
-          unlockPerspectivesForStage(prev, transition.newStage),
-        );
+        setUnlockedPerspectives(newPerspectives);
+      }
+
+      const includeMythicEcho = pendingMythicEcho;
+      if (includeMythicEcho) {
+        setPendingMythicEcho(false);
       }
 
       const villagerCount = computeVillagerCount(
@@ -679,14 +732,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
         newHidden,
       );
       const perspectives = pickPerspectivesForRound(
-        unlockedPerspectives,
+        newPerspectives,
         villagerCount,
       );
+      const mythicEchoPerspective = includeMythicEcho
+        ? pickMythicEchoPerspective(newPerspectives, perspectives)
+        : undefined;
       const includeSceneGuide = shouldIncludeSceneGuide(
         nextRound,
         lastSceneGuideRound,
         hadMythicLastRound,
       );
+
+      let titleForSync = currentTitle;
+      if (transition.stageChanged) {
+        const newTitle = computeDivineTitle(newHidden, [
+          ...fullOracleHistory,
+          currentSeed,
+        ]);
+        setCurrentTitle(newTitle);
+        titleForSync = newTitle;
+      }
 
       let layer3;
       try {
@@ -695,13 +761,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
           events: layer2.events,
           hiddenState: newHidden,
           roundNumber: nextRound,
-          unlockedPerspectives,
+          unlockedPerspectives: newPerspectives,
           flags: {
             villagerCount,
             perspectives,
             isMythicRelease: layer2.isMythicRelease,
             includeSceneGuide,
             isSilenceRound: false,
+            includeMythicEcho,
+            mythicEchoPerspective,
+            stageChanged: transition.stageChanged,
+            previousStage: stageState.currentStage,
+            newStage: transition.newStage,
           },
         });
       } catch {
@@ -726,10 +797,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      const newPerspectives = transition.stageChanged
-        ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
-        : unlockedPerspectives;
-
       applyLayer3AndSync(
         layer3,
         events,
@@ -744,7 +811,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           window: nextWindow,
           oracleHist: [...fullOracleHistory, currentSeed],
           perspectives: newPerspectives,
-          title: currentTitle,
+          title: titleForSync,
         },
       );
 
@@ -771,6 +838,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       traitDescriptions,
       applyLayer3AndSync,
       finishRound,
+      pendingMythicEcho,
     ],
   );
 

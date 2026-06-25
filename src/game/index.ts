@@ -59,6 +59,7 @@ export {
   computeVillagerCount,
   shouldIncludeSceneGuide,
   pickPerspectivesForRound,
+  pickMythicEchoPerspective,
   generatedEventsToCivilization,
   buildWorldStateSnapshot,
   resolveValueAnchorForLayer2,
@@ -69,6 +70,9 @@ export {
   buildInitialCandidates,
   buildNextCandidates,
   isSilenceChoice,
+  isValidCandidateSet,
+  hasDistinctCategories,
+  hasDistinctTexts,
 } from './candidates';
 export type { CandidateCard, CandidateCardSource } from './candidates';
 export { applySilencePressure, nextConsecutiveSilenceCount } from './silence';
@@ -81,20 +85,6 @@ export {
 // Shared engine re-exports for UI / Phase 3
 export { buildTendencyBars, valueToBar, valueToDegreeLabel } from '@shared/engine';
 export type { TendencyBarEntry } from '@shared/engine';
-
-/** @deprecated Legacy mock UI — use pushOracleSeed in Phase 3 */
-export {
-  addFreeformSlot,
-  addSlotFromCard,
-  canActivateCard,
-  createSlotId,
-  getCardDisplayText,
-  pushOracleSlot,
-  resetSlotCounter,
-} from './legacySlots';
-
-/** @deprecated Legacy 12-card mock UI */
-export { ORACLE_CARDS, ORACLE_CARD_MAP } from './oracleCards';
 
 export type {
   CharacterAppearance,

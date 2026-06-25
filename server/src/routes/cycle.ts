@@ -12,6 +12,8 @@ import type {
 
   OracleSeed,
 
+  TriggerReason,
+
   VillagerSpeech,
 
 } from '@shared/types.js';
@@ -39,6 +41,8 @@ import {
   buildTraitPrompt,
 
   buildVillagerPrompt,
+
+  buildMythicEchoVillagerPrompt,
 
 } from '../prompts/layer3.js';
 
@@ -320,7 +324,29 @@ router.post(
 
       consecutiveSilenceCount = 0,
 
+      includeMythicEcho = false,
+
+      mythicEchoPerspective,
+
+      stageChanged = false,
+
+      previousStage,
+
+      newStage,
+
     } = flags;
+
+
+
+    const stageSpeechOptions = {
+
+      stageChanged,
+
+      previousStage,
+
+      newStage,
+
+    };
 
 
 
@@ -368,7 +394,7 @@ router.post(
 
 
 
-    const [villagerResult, chronicleResult, oracleResult, traitResult] =
+    const [villagerResult, chronicleResult, oracleResult, traitResult, mythicEchoResult] =
 
       await Promise.all([
 
@@ -510,6 +536,8 @@ router.post(
 
                         consecutiveSilenceCount,
 
+                        stageSpeechOptions,
+
                       )
 
                     : buildOracleSpeechPrompt(
@@ -518,9 +546,15 @@ router.post(
 
                         events,
 
-                        isMythicRelease,
+                        {
 
-                        includeSceneGuide,
+                          isMythicRelease,
+
+                          includeSceneGuide,
+
+                          ...stageSpeechOptions,
+
+                        },
 
                       ),
 
@@ -582,7 +616,77 @@ router.post(
 
         ),
 
+        includeMythicEcho && mythicEchoPerspective
+
+          ? runWithFallback(
+
+              () =>
+
+                chatWithRetry(
+
+                  (retryHint) => [
+
+                    {
+
+                      role: 'system',
+
+                      content: systemBase + (retryHint ? `\n${retryHint}` : ''),
+
+                    },
+
+                    {
+
+                      role: 'user',
+
+                      content: buildMythicEchoVillagerPrompt(
+
+                        events,
+
+                        mythicEchoPerspective,
+
+                      ),
+
+                    },
+
+                  ],
+
+                  (raw) => villagerOutputSchema.parse(raw),
+
+                ),
+
+              () => ({
+
+                speeches: [
+
+                  {
+
+                    text: '有些变化来得太快，快到来不及记住昨天。',
+
+                    perspective: mythicEchoPerspective,
+
+                    triggerReason: '神话化回声' as const,
+
+                  },
+
+                ],
+
+              }),
+
+            )
+
+          : Promise.resolve({ speeches: [] as { text: string; perspective: string; triggerReason: string }[] }),
+
       ]);
+
+
+
+    const allSpeeches = [
+
+      ...villagerResult.speeches,
+
+      ...mythicEchoResult.speeches,
+
+    ];
 
 
 
@@ -598,7 +702,7 @@ router.post(
 
     const data: Layer3Response = {
 
-      villagerSpeeches: villagerResult.speeches.map((s, i) => ({
+      villagerSpeeches: allSpeeches.map((s, i) => ({
 
         id: createId('v'),
 
@@ -608,7 +712,7 @@ router.post(
 
         triggeredAt: now + i,
 
-        triggerReason: s.triggerReason,
+        triggerReason: s.triggerReason as TriggerReason,
 
       })),
 
