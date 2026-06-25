@@ -3,6 +3,7 @@ import type { HiddenState, OracleSeed } from '../../types';
 import {
   accumulateDriftPressure,
   applyMythicRelease,
+  countRepeatedOracleTextStreak,
   countSameAnchorStreak,
 } from '../driftPressure';
 
@@ -44,6 +45,7 @@ describe('accumulateDriftPressure', () => {
       currentSeed: seed('秩序'),
       isSilence: true,
       sameAnchorStreak: 0,
+      repeatedTextStreak: 0,
     });
     expect(result.increments.silence).toBe(5);
   });
@@ -55,6 +57,7 @@ describe('accumulateDriftPressure', () => {
       currentSeed: seed('秩序'),
       isSilence: false,
       sameAnchorStreak: 0,
+      repeatedTextStreak: 0,
     });
     expect(result.increments.natural_decay).toBe(-5);
   });
@@ -66,8 +69,31 @@ describe('accumulateDriftPressure', () => {
       currentSeed: seed('秩序'),
       isSilence: false,
       sameAnchorStreak: 2,
+      repeatedTextStreak: 0,
     });
     expect(result.increments.same_anchor_streak).toBe(10);
+  });
+
+  it('adds +8 when same oracle_text repeated 3 consecutive rounds', () => {
+    const history = [
+      { ...seed('秩序'), oracle_text: '法律高于人情' },
+      { ...seed('秩序'), oracle_text: '法律高于人情' },
+      { ...seed('秩序'), oracle_text: '法律高于人情' },
+    ];
+    const repeatedTextStreak = countRepeatedOracleTextStreak(
+      history,
+      '法律高于人情',
+    );
+    expect(repeatedTextStreak).toBe(2);
+    const result = accumulateDriftPressure({
+      hiddenState: state(),
+      activeWindow: [],
+      currentSeed: history[2]!,
+      isSilence: false,
+      sameAnchorStreak: 0,
+      repeatedTextStreak,
+    });
+    expect(result.increments.repeated_oracle_text).toBe(8);
   });
 });
 
@@ -79,6 +105,17 @@ describe('applyMythicRelease', () => {
       true,
     );
     expect(next.drift_pressure).toBe(0);
+  });
+});
+
+describe('countRepeatedOracleTextStreak', () => {
+  it('returns prior consecutive matches excluding current', () => {
+    const a = { ...seed('秩序'), oracle_text: '统一比自由更重要' };
+    const b = { ...seed('秩序'), oracle_text: '统一比自由更重要' };
+    const c = { ...seed('秩序'), oracle_text: '法律高于人情' };
+    expect(countRepeatedOracleTextStreak([a], a.oracle_text)).toBe(0);
+    expect(countRepeatedOracleTextStreak([a, b], b.oracle_text)).toBe(1);
+    expect(countRepeatedOracleTextStreak([a, b, c], c.oracle_text)).toBe(0);
   });
 });
 

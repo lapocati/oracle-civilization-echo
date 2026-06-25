@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { pickMythicEchoPerspective } from '../cycleHelpers';
+import { pickMythicEchoPerspective, shouldIncludeSceneGuide } from '../cycleHelpers';
+
+describe('shouldIncludeSceneGuide', () => {
+  it('forces guide after mythic release', () => {
+    expect(shouldIncludeSceneGuide(5, 0, true)).toBe(true);
+  });
+
+  it('triggers every 3 rounds when last was at 0', () => {
+    expect(shouldIncludeSceneGuide(3, 0, false)).toBe(true);
+    expect(shouldIncludeSceneGuide(2, 0, false)).toBe(false);
+  });
+
+  it('forces guide when gap reaches 6', () => {
+    expect(shouldIncludeSceneGuide(10, 4, false)).toBe(true);
+  });
+
+  it('suppresses guide when gap is below 2', () => {
+    expect(shouldIncludeSceneGuide(1, 0, false)).toBe(false);
+  });
+});
 
 describe('pickMythicEchoPerspective', () => {
   it('prefers a perspective not used in the main batch', () => {

@@ -88,7 +88,9 @@ export async function chatWithRetry<T>(
     try {
       const hint =
         attempt > 0
-          ? '上次输出格式错误或字段不合法，请严格按 JSON schema 输出，不要添加任何额外文字。'
+          ? lastError?.message
+            ? `上次输出未通过校验：${lastError.message}。请严格按 JSON schema 修正后重新输出。`
+            : '上次输出格式错误或字段不合法，请严格按 JSON schema 输出，不要添加任何额外文字。'
           : undefined;
       const raw = await chatCompletionJson<unknown>(buildMessages(hint));
       return parse(raw);

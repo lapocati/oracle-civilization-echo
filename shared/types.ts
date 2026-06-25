@@ -186,6 +186,7 @@ export interface Layer3Flags {
   stageChanged?: boolean;
   previousStage?: string;
   newStage?: string;
+  titleRationale?: string;
 }
 
 export interface GenerateNarrativeRequest {

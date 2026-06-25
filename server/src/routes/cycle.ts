@@ -66,7 +66,11 @@ import {
 
   getDominantDimensions,
 
+  mythicEchoVillagerRequestSchema,
+
   oracleSpeechOutputSchema,
+
+  parseChronicleOutput,
 
   parseLayer2Output,
 
@@ -79,6 +83,16 @@ import {
   villagerOutputSchema,
 
 } from '../validators/schemas.js';
+
+import {
+
+  validateLayer2MemoryTrees,
+
+  validateOracleSpeech,
+
+  validateVillagerOutput,
+
+} from '../validators/narrativeValidation.js';
 
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
 
@@ -146,7 +160,15 @@ router.post(
 
         ],
 
-        (raw) => parseLayer2Output(raw, hiddenState.drift_pressure),
+        (raw) => {
+
+          const parsed = parseLayer2Output(raw, hiddenState.drift_pressure);
+
+          validateLayer2MemoryTrees(parsed.events);
+
+          return parsed;
+
+        },
 
       );
 
@@ -324,15 +346,13 @@ router.post(
 
       consecutiveSilenceCount = 0,
 
-      includeMythicEcho = false,
-
-      mythicEchoPerspective,
-
       stageChanged = false,
 
       previousStage,
 
       newStage,
+
+      titleRationale,
 
     } = flags;
 
@@ -345,6 +365,8 @@ router.post(
       previousStage,
 
       newStage,
+
+      titleRationale,
 
     };
 
@@ -394,7 +416,7 @@ router.post(
 
 
 
-    const [villagerResult, chronicleResult, oracleResult, traitResult, mythicEchoResult] =
+    const [villagerResult, chronicleResult, oracleResult, traitResult] =
 
       await Promise.all([
 
@@ -438,7 +460,15 @@ router.post(
 
               ],
 
-              (raw) => villagerOutputSchema.parse(raw),
+              (raw) => {
+
+                const parsed = villagerOutputSchema.parse(raw);
+
+                validateVillagerOutput(parsed.speeches);
+
+                return parsed;
+
+              },
 
             ),
 
@@ -490,7 +520,7 @@ router.post(
 
               ],
 
-              (raw) => chronicleOutputSchema.parse(raw),
+              (raw) => parseChronicleOutput(raw, roundNumber),
 
             ),
 
@@ -562,7 +592,15 @@ router.post(
 
               ],
 
-              (raw) => oracleSpeechOutputSchema.parse(raw),
+              (raw) => {
+
+                const parsed = oracleSpeechOutputSchema.parse(raw);
+
+                validateOracleSpeech(parsed.speech);
+
+                return parsed;
+
+              },
 
             ),
 
@@ -616,77 +654,11 @@ router.post(
 
         ),
 
-        includeMythicEcho && mythicEchoPerspective
-
-          ? runWithFallback(
-
-              () =>
-
-                chatWithRetry(
-
-                  (retryHint) => [
-
-                    {
-
-                      role: 'system',
-
-                      content: systemBase + (retryHint ? `\n${retryHint}` : ''),
-
-                    },
-
-                    {
-
-                      role: 'user',
-
-                      content: buildMythicEchoVillagerPrompt(
-
-                        events,
-
-                        mythicEchoPerspective,
-
-                      ),
-
-                    },
-
-                  ],
-
-                  (raw) => villagerOutputSchema.parse(raw),
-
-                ),
-
-              () => ({
-
-                speeches: [
-
-                  {
-
-                    text: '有些变化来得太快，快到来不及记住昨天。',
-
-                    perspective: mythicEchoPerspective,
-
-                    triggerReason: '神话化回声' as const,
-
-                  },
-
-                ],
-
-              }),
-
-            )
-
-          : Promise.resolve({ speeches: [] as { text: string; perspective: string; triggerReason: string }[] }),
-
       ]);
 
 
 
-    const allSpeeches = [
-
-      ...villagerResult.speeches,
-
-      ...mythicEchoResult.speeches,
-
-    ];
+    const allSpeeches = [...villagerResult.speeches];
 
 
 
@@ -743,6 +715,104 @@ router.post(
 
 
     res.json({ ok: true, data });
+
+  }),
+
+);
+
+
+
+router.post(
+
+  '/mythic-echo-villager',
+
+  asyncHandler(async (req, res) => {
+
+    const body = mythicEchoVillagerRequestSchema.parse(req.body);
+
+    const events = body.events as [GeneratedEvent, GeneratedEvent];
+
+    const { perspective } = body;
+
+    const systemBase =
+
+      '只输出 JSON，不要添加任何额外文字。遵守叙事一致性锁。';
+
+    let speech: VillagerSpeech;
+
+    try {
+
+      const result = await chatWithRetry(
+
+        (retryHint) => [
+
+          {
+
+            role: 'system',
+
+            content: systemBase + (retryHint ? `\n${retryHint}` : ''),
+
+          },
+
+          {
+
+            role: 'user',
+
+            content: buildMythicEchoVillagerPrompt(events, perspective),
+
+          },
+
+        ],
+
+        (raw) => {
+
+          const parsed = villagerOutputSchema.parse(raw);
+
+          validateVillagerOutput(parsed.speeches);
+
+          return parsed;
+
+        },
+
+      );
+
+      const s = result.speeches[0]!;
+
+      speech = {
+
+        id: createId('v'),
+
+        text: s.text,
+
+        perspective: s.perspective,
+
+        triggeredAt: Date.now(),
+
+        triggerReason: '神话化回声',
+
+      };
+
+    } catch (err) {
+
+      console.warn('[Mythic echo fallback]', err);
+
+      speech = {
+
+        id: createId('v'),
+
+        text: '有些变化来得太快，快到来不及记住昨天。',
+
+        perspective,
+
+        triggeredAt: Date.now(),
+
+        triggerReason: '神话化回声',
+
+      };
+
+    }
+
+    res.json({ ok: true, data: { speech } });
 
   }),
 

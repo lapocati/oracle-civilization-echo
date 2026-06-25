@@ -12,11 +12,13 @@ import type {
   ChronicleEntry,
   CivilizationEvent,
   DivineTitle,
+  GeneratedEvent,
   HiddenState,
   MemoryTreeNode,
   OracleSeed,
   WorldStatePanelSnapshot,
 } from '@shared/types';
+import { getDefaultTraitsForDimensions } from '@shared/traitVocab';
 import { buildPlaceholderMemoryTree } from '@shared/memoryTreeFallback';
 import {
   OPENING_ORACLE_SPEECH,
@@ -32,6 +34,7 @@ import {
   createInitialHiddenState,
   createInitialStageState,
   evaluateStageTransition,
+  fetchMythicEchoVillager,
   fetchSilenceStatusVillagers,
   generateEvent,
   generateNarrative,
@@ -80,6 +83,10 @@ const PROCESSING_MESSAGES = [
   '神谕者在倾听时间的回声…',
 ] as const;
 
+function fallbackTraits(): string[] {
+  return getDefaultTraitsForDimensions(['秩序', '传统性', '信仰'], 3);
+}
+
 let chatIdCounter = 0;
 
 function nextChatId(): string {
@@ -121,7 +128,6 @@ export interface GameContextValue {
   oracleVisualState: OracleVisualState;
   showDimOverlay: boolean;
   drawerExpanded: boolean;
-  pendingMythicEcho: boolean;
   startGame: () => void;
   openCasting: () => void;
   closeCasting: () => void;
@@ -203,7 +209,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [consecutiveSilenceCount, setConsecutiveSilenceCount] = useState(0);
   const [lastSceneGuideRound, setLastSceneGuideRound] = useState(0);
   const [hadMythicLastRound, setHadMythicLastRound] = useState(false);
-  const [pendingMythicEcho, setPendingMythicEcho] = useState(false);
 
   const processingRef = useRef(false);
   const pendingOpeningRef = useRef(false);
@@ -257,7 +262,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setConsecutiveSilenceCount(0);
     setLastSceneGuideRound(0);
     setHadMythicLastRound(false);
-    setPendingMythicEcho(false);
   }, []);
 
   const runOpening = useCallback(() => {
@@ -316,6 +320,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       mythicRelease: boolean;
       wasSilence: boolean;
       traits: string[];
+      layer2Events?: [GeneratedEvent, GeneratedEvent];
+      unlockedPerspectives: string[];
     }) => {
       const activeWindow = getActiveWindow(oracleWindow);
       let nextCards = candidateCards;
@@ -334,14 +340,43 @@ export function GameProvider({ children }: { children: ReactNode }) {
         nextConsecutiveSilenceCount(c, input.wasSilence),
       );
       setHadMythicLastRound(input.mythicRelease);
-      if (input.mythicRelease) {
-        setPendingMythicEcho(true);
-      }
       setCyclePhase('awaiting_oracle');
       setEventsReady(false);
       setProcessingMessage('');
       setOracleVisualState('idle');
       processingRef.current = false;
+
+      if (input.mythicRelease && input.layer2Events) {
+        const perspective = pickMythicEchoPerspective(
+          input.unlockedPerspectives,
+          [],
+        );
+        try {
+          const { speech } = await fetchMythicEchoVillager({
+            events: input.layer2Events,
+            perspective,
+            unlockedPerspectives: input.unlockedPerspectives,
+          });
+          setCurrentVillagers(
+            villagerSpeechesToAppearance([speech], input.nextRound),
+          );
+        } catch {
+          setCurrentVillagers(
+            villagerSpeechesToAppearance(
+              [
+                {
+                  id: `mythic-fb-${Date.now()}`,
+                  text: '有些变化来得太快，快到来不及记住昨天。',
+                  perspective,
+                  triggeredAt: Date.now(),
+                  triggerReason: '神话化回声',
+                },
+              ],
+              input.nextRound,
+            ),
+          );
+        }
+      }
     },
     [oracleWindow, candidateCards],
   );
@@ -500,15 +535,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setUnlockedPerspectives(newPerspectives);
     }
 
-    const includeMythicEcho = pendingMythicEcho;
-    if (includeMythicEcho) {
-      setPendingMythicEcho(false);
-    }
-
     const perspectives = pickPerspectivesForRound(newPerspectives, 1);
-    const mythicEchoPerspective = includeMythicEcho
-      ? pickMythicEchoPerspective(newPerspectives, perspectives)
-      : undefined;
 
     let titleForSync = currentTitle;
     if (transition.stageChanged) {
@@ -534,11 +561,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
           includeSceneGuide: false,
           isSilenceRound: true,
           consecutiveSilenceCount: consecutiveSilenceCount + 1,
-          includeMythicEcho,
-          mythicEchoPerspective,
           stageChanged: transition.stageChanged,
           previousStage: stageState.currentStage,
           newStage: transition.newStage,
+          titleRationale: transition.stageChanged
+            ? titleForSync?.rationale
+            : undefined,
         },
       });
     } catch {
@@ -559,7 +587,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         oracleSpeech: pickOracleFallbackSpeech(),
         traitDescriptions: traitDescriptions.length
           ? traitDescriptions
-          : ['谨慎', '口耳相传'],
+          : fallbackTraits(),
       };
     }
 
@@ -587,6 +615,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       mythicRelease: layer2.isMythicRelease,
       wasSilence: true,
       traits: layer3.traitDescriptions,
+      layer2Events: layer2.events,
+      unlockedPerspectives: newPerspectives,
     });
   }, [
     roundNumber,
@@ -602,7 +632,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     traitDescriptions,
     applyLayer3AndSync,
     finishRound,
-    pendingMythicEcho,
   ]);
 
   const runOracleRound = useCallback(
@@ -722,11 +751,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setUnlockedPerspectives(newPerspectives);
       }
 
-      const includeMythicEcho = pendingMythicEcho;
-      if (includeMythicEcho) {
-        setPendingMythicEcho(false);
-      }
-
       const villagerCount = computeVillagerCount(
         layer2.interpretation_drift,
         newHidden,
@@ -735,9 +759,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
         newPerspectives,
         villagerCount,
       );
-      const mythicEchoPerspective = includeMythicEcho
-        ? pickMythicEchoPerspective(newPerspectives, perspectives)
-        : undefined;
       const includeSceneGuide = shouldIncludeSceneGuide(
         nextRound,
         lastSceneGuideRound,
@@ -768,11 +789,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
             isMythicRelease: layer2.isMythicRelease,
             includeSceneGuide,
             isSilenceRound: false,
-            includeMythicEcho,
-            mythicEchoPerspective,
             stageChanged: transition.stageChanged,
             previousStage: stageState.currentStage,
             newStage: transition.newStage,
+            titleRationale: transition.stageChanged
+              ? titleForSync?.rationale
+              : undefined,
           },
         });
       } catch {
@@ -793,7 +815,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           oracleSpeech: pickOracleFallbackSpeech(),
           traitDescriptions: traitDescriptions.length
             ? traitDescriptions
-            : ['谨慎', '口耳相传'],
+            : fallbackTraits(),
         };
       }
 
@@ -821,6 +843,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         mythicRelease: layer2.isMythicRelease,
         wasSilence: false,
         traits: layer3.traitDescriptions,
+        layer2Events: layer2.events,
+        unlockedPerspectives: newPerspectives,
       });
     },
     [
@@ -838,7 +862,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       traitDescriptions,
       applyLayer3AndSync,
       finishRound,
-      pendingMythicEcho,
     ],
   );
 
@@ -924,7 +947,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       oracleVisualState,
       showDimOverlay,
       drawerExpanded,
-      pendingMythicEcho,
       startGame,
       openCasting,
       closeCasting,
@@ -962,7 +984,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       oracleVisualState,
       showDimOverlay,
       drawerExpanded,
-      pendingMythicEcho,
       startGame,
       openCasting,
       closeCasting,

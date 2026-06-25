@@ -30,6 +30,8 @@ export const DRIFT_PRESSURE_CONFIG = {
     high_intensity_threshold: 0.8,
     silence_round: 5,
     natural_decay: -5,
+    repeated_oracle_text_threshold: 3,
+    repeated_oracle_text_bonus: 8,
   },
   initial_pressure: 0,
   pressure_range: [0, 100] as const,

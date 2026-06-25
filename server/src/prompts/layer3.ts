@@ -77,6 +77,7 @@ export function buildOracleSpeechPrompt(
     stageChanged?: boolean;
     previousStage?: string;
     newStage?: string;
+    titleRationale?: string;
   },
 ): string {
   const extras: string[] = [];
@@ -89,6 +90,11 @@ export function buildOracleSpeechPrompt(
   if (options.stageChanged && options.previousStage && options.newStage) {
     extras.push(
       `文明阶段从「${options.previousStage}」进入「${options.newStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止「你应该…」类建议；可参考秩序型/自由型/沉默型见证者示例）。`,
+    );
+  }
+  if (options.titleRationale?.trim()) {
+    extras.push(
+      `追加一句神格称号情感注解（神谕者口吻，不评价玩家本人）：${options.titleRationale}`,
     );
   }
 
@@ -253,6 +259,7 @@ export function buildSilenceOracleSpeechPrompt(
     stageChanged?: boolean;
     previousStage?: string;
     newStage?: string;
+    titleRationale?: string;
   },
 ): string {
   const toneGuide =
@@ -266,6 +273,11 @@ export function buildSilenceOracleSpeechPrompt(
   if (options?.stageChanged && options.previousStage && options.newStage) {
     extras.push(
       `文明阶段从「${options.previousStage}」进入「${options.newStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止建议）。`,
+    );
+  }
+  if (options?.titleRationale?.trim()) {
+    extras.push(
+      `追加一句神格称号情感注解（神谕者口吻）：${options.titleRationale}`,
     );
   }
 

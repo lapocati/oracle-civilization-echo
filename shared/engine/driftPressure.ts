@@ -10,6 +10,8 @@ export interface DriftPressureInput {
   isSilence: boolean;
   /** Consecutive rounds with same value_anchor as previous */
   sameAnchorStreak: number;
+  /** Prior consecutive rounds with exact same oracle_text (excluding current) */
+  repeatedTextStreak: number;
 }
 
 export interface DriftPressureResult {
@@ -35,8 +37,14 @@ function hasExtremeDimension(state: HiddenState): boolean {
 export function accumulateDriftPressure(
   input: DriftPressureInput,
 ): DriftPressureResult {
-  const { hiddenState, activeWindow, currentSeed, isSilence, sameAnchorStreak } =
-    input;
+  const {
+    hiddenState,
+    activeWindow,
+    currentSeed,
+    isSilence,
+    sameAnchorStreak,
+    repeatedTextStreak,
+  } = input;
   const cfg = DRIFT_PRESSURE_CONFIG.per_cycle;
   const increments: Record<string, number> = {};
 
@@ -52,6 +60,12 @@ export function accumulateDriftPressure(
     const streakBonus = sameAnchorStreak * cfg.same_value_anchor_streak;
     increments.same_anchor_streak = streakBonus;
     pressure += streakBonus;
+  }
+
+  const textThreshold = cfg.repeated_oracle_text_threshold - 1;
+  if (repeatedTextStreak >= textThreshold) {
+    increments.repeated_oracle_text = cfg.repeated_oracle_text_bonus;
+    pressure += cfg.repeated_oracle_text_bonus;
   }
 
   if (hasExtremeDimension(hiddenState)) {
@@ -97,6 +111,22 @@ export function countSameAnchorStreak(
   let streak = 0;
   for (let i = history.length - 1; i >= 0; i--) {
     if (history[i].value_anchor === currentAnchor) {
+      streak += 1;
+    } else {
+      break;
+    }
+  }
+  return Math.max(0, streak - 1);
+}
+
+/** Count prior consecutive seeds with the same oracle_text (history includes current). */
+export function countRepeatedOracleTextStreak(
+  history: OracleSeed[],
+  currentText: string,
+): number {
+  let streak = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].oracle_text === currentText) {
       streak += 1;
     } else {
       break;

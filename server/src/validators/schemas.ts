@@ -111,9 +111,20 @@ export const villagerOutputSchema = z.object({
 });
 
 export const chronicleOutputSchema = z.object({
-  suffix: z.string().max(30),
+  suffix: z.string().min(1),
   relatedEventIndex: z.number().int().min(0).max(1).optional(),
 });
+
+export function parseChronicleOutput(raw: unknown, roundNumber: number) {
+  const parsed = chronicleOutputSchema.parse(raw);
+  const prefix = `第${roundNumber}纪元，`;
+  if (prefix.length + parsed.suffix.length > 30) {
+    throw new Error(
+      `编年史总字数超过30（前缀${prefix.length} + 后缀${parsed.suffix.length}）`,
+    );
+  }
+  return parsed;
+}
 
 export const oracleSpeechOutputSchema = z.object({
   speech: z.string().min(1),
@@ -385,12 +396,19 @@ export const generateNarrativeRequestSchema = z.object({
     stageChanged: z.boolean().optional(),
     previousStage: z.string().optional(),
     newStage: z.string().optional(),
+    titleRationale: z.string().optional(),
   }),
 });
 
 export const silenceStatusVillagersRequestSchema = z.object({
   unlockedPerspectives: z.array(z.string()).min(1),
   consecutiveSilenceCount: z.number().int().min(0),
+});
+
+export const mythicEchoVillagerRequestSchema = z.object({
+  events: z.tuple([z.any(), z.any()]),
+  perspective: z.string().min(1),
+  unlockedPerspectives: z.array(z.string()).min(1),
 });
 
 export const recommendCardsRequestSchema = z.object({

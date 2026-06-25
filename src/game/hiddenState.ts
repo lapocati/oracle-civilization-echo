@@ -9,6 +9,7 @@ import {
   applyLayer2Delta,
   applyMythicRelease,
   accumulateDriftPressure,
+  countRepeatedOracleTextStreak,
   countSameAnchorStreak,
   DRIFT_PRESSURE_CONFIG,
   INITIAL_DIMENSION_MAX,
@@ -48,12 +49,19 @@ export function computePreRoundPressure(input: PreRoundPressureInput) {
     input.fullHistory,
     input.currentSeed.value_anchor,
   );
+  const repeatedTextStreak = input.isSilence
+    ? 0
+    : countRepeatedOracleTextStreak(
+        input.fullHistory,
+        input.currentSeed.oracle_text,
+      );
   return accumulateDriftPressure({
     hiddenState: input.hiddenState,
     activeWindow: input.activeWindow,
     currentSeed: input.currentSeed,
     isSilence: input.isSilence,
     sameAnchorStreak: streak,
+    repeatedTextStreak,
   });
 }
 

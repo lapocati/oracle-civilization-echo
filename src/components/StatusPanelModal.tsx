@@ -45,6 +45,11 @@ export default function StatusPanelModal() {
             <span className="status-panel-modal__label">神格称号</span>
             {currentTitle?.title ?? '—'}
           </p>
+          {currentTitle?.rationale ? (
+            <p className="status-panel-modal__rationale font-chronicle">
+              {currentTitle.rationale}
+            </p>
+          ) : null}
           <p>
             <span className="status-panel-modal__label">文明气质</span>
             {traitDescriptions.length > 0
@@ -65,6 +70,9 @@ export default function StatusPanelModal() {
                 </span>
                 <span className="status-panel-modal__tendency-bar">
                   {t.bar}
+                </span>
+                <span className="status-panel-modal__tendency-degree">
+                  {t.degreeLabel}
                 </span>
               </div>
             ))

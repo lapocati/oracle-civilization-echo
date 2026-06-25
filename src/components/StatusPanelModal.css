@@ -96,6 +96,20 @@
 .status-panel-modal__tendency-bar {
   color: var(--color-gold-primary);
   letter-spacing: 0.05em;
+  flex: 1;
+}
+
+.status-panel-modal__tendency-degree {
+  color: var(--color-text-muted);
+  font-size: 0.7rem;
+  flex-shrink: 0;
+}
+
+.status-panel-modal__rationale {
+  font-size: 0.85rem;
+  color: var(--color-text-body);
+  margin: 0.35rem 0 0.5rem;
+  line-height: 1.6;
 }
 
 .status-panel-modal__list {

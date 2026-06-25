@@ -102,7 +102,18 @@ async function main() {
     (l3.data.traitDescriptions as string[])?.join(' / '),
   );
 
-  console.log('\n=== Layer 3: mythic echo + stage change flags ===');
+  console.log('\n=== Mythic echo villager endpoint ===');
+  const echo = await post<{ ok: boolean; data: { speech: { text: string; perspective: string; triggerReason: string } } }>(
+    '/api/cycle/mythic-echo-villager',
+    {
+      events: l2.data.events,
+      perspective: '游商',
+      unlockedPerspectives: ['农夫', '工匠', '游商'],
+    },
+  );
+  console.log('Echo:', echo.data.speech.text, '|', echo.data.speech.triggerReason);
+
+  console.log('\n=== Layer 3: stage change + title rationale ===');
   const l3Extended = await post<{ ok: boolean; data: Record<string, unknown> }>(
     '/api/cycle/generate-narrative',
     {
@@ -116,11 +127,10 @@ async function main() {
         perspectives: ['农夫'],
         isMythicRelease: true,
         includeSceneGuide: true,
-        includeMythicEcho: true,
-        mythicEchoPerspective: '游商',
         stageChanged: true,
         previousStage: '萌芽时代',
         newStage: '律法时代',
+        titleRationale: '他们已经开始称呼你为「秩序之神」。可我知道，你只是太久没有回答。',
       },
     },
   );
@@ -128,11 +138,8 @@ async function main() {
     triggerReason: string;
     perspective: string;
   }[];
-  console.log('Villager count (with echo):', speeches?.length);
-  console.log(
-    'Echo speech:',
-    speeches?.find((s) => s.triggerReason === '神话化回声')?.perspective,
-  );
+  console.log('Villager count:', speeches?.length);
+  console.log('Oracle speech length:', (l3Extended.data.oracleSpeech as string)?.length);
 
   console.log('\n=== Recommend: cards ===');
   const rec = await post<{ ok: boolean; data: Record<string, unknown> }>(

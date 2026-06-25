@@ -40,7 +40,7 @@ export function shouldIncludeSceneGuide(
   const gap = roundNumber - lastSceneGuideRound;
   if (gap >= 6) return true;
   if (gap < 2) return false;
-  return gap >= 3 && gap <= 5 && Math.random() < 0.5;
+  return gap >= 3;
 }
 
 export function pickPerspectivesForRound(

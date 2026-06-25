@@ -52,6 +52,7 @@ export {
   generateEvent,
   generateNarrative,
   fetchSilenceStatusVillagers,
+  fetchMythicEchoVillager,
   recommendCards,
   pickOracleFallbackSpeech,
 } from './cycleApi';

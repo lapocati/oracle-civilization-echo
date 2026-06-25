@@ -1,4 +1,5 @@
 import type {
+  GeneratedEvent,
   GenerateEventRequest,
   GenerateNarrativeRequest,
   Layer2Response,
@@ -6,6 +7,7 @@ import type {
   OracleSeed,
   RecommendCardsRequest,
   RecommendCardsResponse,
+  VillagerSpeech,
 } from '@shared/types';
 import { pickRandomFallback } from '@shared/oracleFallbacks';
 
@@ -49,6 +51,14 @@ export async function fetchSilenceStatusVillagers(body: {
   consecutiveSilenceCount: number;
 }): Promise<{ speeches: Layer3Response['villagerSpeeches'] }> {
   return postJson('/api/cycle/silence-status-villagers', body);
+}
+
+export async function fetchMythicEchoVillager(body: {
+  events: [GeneratedEvent, GeneratedEvent];
+  perspective: string;
+  unlockedPerspectives: string[];
+}): Promise<{ speech: VillagerSpeech }> {
+  return postJson('/api/cycle/mythic-echo-villager', body);
 }
 
 export async function recommendCards(
