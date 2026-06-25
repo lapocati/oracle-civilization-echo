@@ -1,4 +1,8 @@
-import { ROLE_BORDER_COLORS, ROLE_LABELS } from '../demo/presetScripts';
+import {
+  perspectiveToCharacterRole,
+  ROLE_BORDER_COLORS,
+  ROLE_LABELS,
+} from '../game';
 import type { CharacterRole } from '../game';
 import { useGame } from '../context/GameContext';
 import './VillagerPanel.css';
@@ -28,32 +32,38 @@ function VillagerAvatar({ borderColor }: { borderColor: string }) {
   );
 }
 
+function perspectiveLabel(perspective: string): string {
+  const role = perspectiveToCharacterRole(perspective);
+  return ROLE_LABELS[role] ?? perspective;
+}
+
+function perspectiveBorder(perspective: string): string {
+  const role = perspectiveToCharacterRole(perspective);
+  return ROLE_BORDER_COLORS[role as CharacterRole] ?? '#666666';
+}
+
 export default function VillagerPanel() {
-  const { currentVillagers, autoRevealing, revealedSteps } = useGame();
-  const showVillagers =
-    !autoRevealing ||
-    revealedSteps.has('villagers') ||
-    currentVillagers.length > 0;
-  const visible = showVillagers && currentVillagers.length > 0;
+  const { currentVillagers, cyclePhase } = useGame();
+  const visible =
+    currentVillagers.length > 0 &&
+    (cyclePhase === 'awaiting_oracle' ||
+      cyclePhase === 'opening' ||
+      cyclePhase === 'processing');
 
   return (
     <aside
-      className={`villager-panel border-subtle ${visible ? 'villager-panel--visible' : ''} ${autoRevealing && revealedSteps.has('villagers') ? 'villager-panel--reveal' : ''}`}
+      className={`villager-panel border-subtle ${visible ? 'villager-panel--visible' : ''}`}
     >
       {visible &&
         currentVillagers.map((villager, index) => (
           <article
-            key={`${villager.role}-${index}`}
+            key={`${villager.perspective}-${index}`}
             className="villager-panel__card"
             style={{ animationDelay: `${index * 0.3}s` }}
           >
-            <VillagerAvatar
-              borderColor={
-                ROLE_BORDER_COLORS[villager.role as CharacterRole]
-              }
-            />
+            <VillagerAvatar borderColor={perspectiveBorder(villager.perspective)} />
             <h3 className="villager-panel__role font-title">
-              {ROLE_LABELS[villager.role as CharacterRole]}
+              {perspectiveLabel(villager.perspective)}
             </h3>
             <p className="villager-panel__quote">
               &ldquo;{villager.lineText}&rdquo;

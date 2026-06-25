@@ -4,7 +4,7 @@
 
 PRD 位于桌面：
 
-- [`_God_PRD.md`](file:///C:/Users/lenovo/Desktop/_God_PRD.md)
+- [`《Oracle：文明回声》PRD v6.8 完整版.md`](file:///C:/Users/lenovo/Desktop/《Oracle：文明回声》PRD%20v6.8%20完整版.md)（文内标注 v6.9）
 
 ## 文档权威顺序
 

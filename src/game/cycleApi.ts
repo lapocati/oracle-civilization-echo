@@ -1,0 +1,62 @@
+import type {
+  GenerateEventRequest,
+  GenerateNarrativeRequest,
+  Layer2Response,
+  Layer3Response,
+  OracleSeed,
+  RecommendCardsRequest,
+  RecommendCardsResponse,
+} from '@shared/types';
+import { pickRandomFallback } from '@shared/oracleFallbacks';
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json()) as { ok: boolean; data?: T; message?: string };
+  if (!res.ok || !json.ok || !json.data) {
+    throw new Error(json.message ?? `API ${path} failed (${res.status})`);
+  }
+  return json.data;
+}
+
+export async function normalizeOracle(
+  playerInput: string,
+  semanticOrigin?: 'preset' | 'freeform',
+): Promise<OracleSeed> {
+  return postJson<OracleSeed>('/api/oracle/normalize', {
+    playerInput,
+    semanticOrigin,
+  });
+}
+
+export async function generateEvent(
+  body: GenerateEventRequest,
+): Promise<Layer2Response> {
+  return postJson<Layer2Response>('/api/cycle/generate-event', body);
+}
+
+export async function generateNarrative(
+  body: GenerateNarrativeRequest,
+): Promise<Layer3Response> {
+  return postJson<Layer3Response>('/api/cycle/generate-narrative', body);
+}
+
+export async function fetchSilenceStatusVillagers(body: {
+  unlockedPerspectives: string[];
+  consecutiveSilenceCount: number;
+}): Promise<{ speeches: Layer3Response['villagerSpeeches'] }> {
+  return postJson('/api/cycle/silence-status-villagers', body);
+}
+
+export async function recommendCards(
+  body: RecommendCardsRequest,
+): Promise<RecommendCardsResponse> {
+  return postJson<RecommendCardsResponse>('/api/recommend/cards', body);
+}
+
+export function pickOracleFallbackSpeech(): string {
+  return pickRandomFallback();
+}

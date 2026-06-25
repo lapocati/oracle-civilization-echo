@@ -1,22 +1,7 @@
 import type { CharacterRole, CivilizationStage } from '../game/types';
 
-export const ROLE_LABELS: Record<CharacterRole, string> = {
-  farmer: '农夫',
-  scholar: '学者',
-  warrior: '战士',
-  priest: '祭司',
-  ruler: '执政者',
-  merchant: '商人',
-};
-
-export const ROLE_BORDER_COLORS: Record<CharacterRole, string> = {
-  farmer: '#B8860B',
-  scholar: '#4A6FA5',
-  warrior: '#8B4513',
-  priest: '#E8E4D9',
-  ruler: '#4A4A4A',
-  merchant: '#C8A96B',
-};
+/** @deprecated Style constants moved to src/game/roleStyles.ts */
+export { ROLE_LABELS, ROLE_BORDER_COLORS, SILENCE_PLAYER_LABEL } from '../game/roleStyles';
 
 export interface StatusPanelMock {
   era: string;
@@ -204,8 +189,6 @@ export const CYCLE_SCRIPTS: CycleScript[] = [
 
 export const SILENCE_ORACLE_LINE =
   '你选择了沉默。文明仍在，只是听不见你的确认。';
-
-export const SILENCE_PLAYER_LABEL = '保持沉默';
 
 /** @deprecated legacy turn scripts — use CYCLE_SCRIPTS */
 export interface TurnScript {

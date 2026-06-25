@@ -7,11 +7,11 @@ function hideBrokenImage(event: React.SyntheticEvent<HTMLImageElement>) {
 }
 
 export default function WorldPanel() {
-  const { currentEvents, autoRevealing, revealedSteps } = useGame();
+  const { currentEvents, cyclePhase, eventsReady } = useGame();
 
   const showEvents =
-    !autoRevealing ||
-    revealedSteps.has('events');
+    cyclePhase === 'awaiting_oracle' ||
+    (cyclePhase === 'processing' && eventsReady);
 
   return (
     <section className="world-panel">
@@ -24,12 +24,14 @@ export default function WorldPanel() {
           onError={hideBrokenImage}
         />
       </div>
-      {showEvents && (
-        <div
-          className={`world-panel__events ${autoRevealing && revealedSteps.has('events') ? 'world-panel__events--reveal' : ''}`}
-        >
-          <p className="world-panel__event-line">{currentEvents[0]}</p>
-          <p className="world-panel__event-line">{currentEvents[1]}</p>
+      {showEvents && currentEvents.length > 0 && (
+        <div className="world-panel__events">
+          <p className="world-panel__event-line">
+            {currentEvents[0]?.summary ?? ''}
+          </p>
+          <p className="world-panel__event-line">
+            {currentEvents[1]?.summary ?? ''}
+          </p>
         </div>
       )}
     </section>

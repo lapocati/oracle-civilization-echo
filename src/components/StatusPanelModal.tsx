@@ -1,4 +1,3 @@
-import { getCardDisplayText } from '../game';
 import { useGame } from '../context/GameContext';
 import './StatusPanelModal.css';
 
@@ -6,16 +5,16 @@ export default function StatusPanelModal() {
   const {
     statusPanelOpen,
     closeStatusPanel,
-    currentStatusSnapshot,
-    activeSlots,
-    allSlotsEver,
+    statusSnapshot,
+    activeOracleWindow,
+    fullOracleHistory,
     chronicleEntries,
   } = useGame();
 
   if (!statusPanelOpen) return null;
 
-  const { era, temperament, title, tendencies, eventChain } =
-    currentStatusSnapshot;
+  const { stage, traitDescriptions, currentTitle, tendencies, recentEvents } =
+    statusSnapshot;
 
   return (
     <div className="status-panel-modal" role="dialog" aria-modal="true">
@@ -40,68 +39,72 @@ export default function StatusPanelModal() {
           <h3 className="status-panel-modal__heading">当前文明</h3>
           <p>
             <span className="status-panel-modal__label">时代</span>
-            {era}
+            {stage}
           </p>
           <p>
             <span className="status-panel-modal__label">神格称号</span>
-            {title}
+            {currentTitle?.title ?? '—'}
           </p>
           <p>
             <span className="status-panel-modal__label">文明气质</span>
-            {temperament.join(' / ')}
+            {traitDescriptions.length > 0
+              ? traitDescriptions.join(' / ')
+              : '—'}
           </p>
         </section>
 
         <section className="status-panel-modal__section">
           <h3 className="status-panel-modal__heading">认知倾向场</h3>
-          {tendencies.map((t) => (
-            <div key={t.name} className="status-panel-modal__tendency">
-              <span className="status-panel-modal__tendency-name">
-                {t.name}
-              </span>
-              <span className="status-panel-modal__tendency-bar">
-                {t.bar}
-              </span>
-            </div>
-          ))}
+          {tendencies.length === 0 ? (
+            <p className="status-panel-modal__muted">尚无数据</p>
+          ) : (
+            tendencies.map((t) => (
+              <div key={t.name} className="status-panel-modal__tendency">
+                <span className="status-panel-modal__tendency-name">
+                  {t.name}
+                </span>
+                <span className="status-panel-modal__tendency-bar">
+                  {t.bar}
+                </span>
+              </div>
+            ))
+          )}
         </section>
 
         <section className="status-panel-modal__section">
           <h3 className="status-panel-modal__heading">活跃神谕窗口</h3>
-          {activeSlots.filter((s) => !s.removed).length === 0 ? (
+          {activeOracleWindow.length === 0 ? (
             <p className="status-panel-modal__muted">尚无神谕</p>
           ) : (
             <ul className="status-panel-modal__list">
-              {activeSlots
-                .filter((s) => !s.removed)
-                .map((slot) => (
-                  <li key={slot.id}>
-                    {getCardDisplayText(slot.cardId, slot.customText)}
-                  </li>
-                ))}
+              {activeOracleWindow.map((seed) => (
+                <li key={seed.id}>{seed.oracle_text}</li>
+              ))}
             </ul>
           )}
         </section>
 
         <section className="status-panel-modal__section">
           <h3 className="status-panel-modal__heading">最近关键事件链</h3>
-          <ul className="status-panel-modal__list">
-            {eventChain.map((event) => (
-              <li key={event}>{event}</li>
-            ))}
-          </ul>
+          {recentEvents.length === 0 ? (
+            <p className="status-panel-modal__muted">尚无事件</p>
+          ) : (
+            <ul className="status-panel-modal__list">
+              {recentEvents.map((event) => (
+                <li key={event}>{event}</li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="status-panel-modal__section">
           <h3 className="status-panel-modal__heading">完整神谕历史</h3>
-          {allSlotsEver.length === 0 ? (
+          {fullOracleHistory.length === 0 ? (
             <p className="status-panel-modal__muted">尚无记录</p>
           ) : (
             <ul className="status-panel-modal__list">
-              {allSlotsEver.map((slot) => (
-                <li key={slot.id}>
-                  {getCardDisplayText(slot.cardId, slot.customText)}
-                </li>
+              {fullOracleHistory.map((seed) => (
+                <li key={seed.id}>{seed.oracle_text}</li>
               ))}
             </ul>
           )}
@@ -113,8 +116,8 @@ export default function StatusPanelModal() {
             <p className="status-panel-modal__muted">尚无记录</p>
           ) : (
             <ul className="status-panel-modal__list status-panel-modal__list--chronicle">
-              {chronicleEntries.map((entry, i) => (
-                <li key={`${entry}-${i}`}>{entry}</li>
+              {chronicleEntries.map((entry) => (
+                <li key={entry.id}>{entry.text}</li>
               ))}
             </ul>
           )}

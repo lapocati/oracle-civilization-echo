@@ -8,28 +8,57 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type {
+  ChronicleEntry,
+  CivilizationEvent,
+  DivineTitle,
+  HiddenState,
+  MemoryTreeNode,
+  OracleSeed,
+  WorldStatePanelSnapshot,
+} from '@shared/types';
 import {
-  CYCLE_COUNT,
-  getCycleScript,
-  SILENCE_PLAYER_LABEL,
-  type StatusPanelMock,
-} from '../demo/presetScripts';
-import {
-  addFreeformSlot,
-  addSlotFromCard,
-  canActivateCard,
-  getCardDisplayText,
+  OPENING_ORACLE_SPEECH,
+  applySilencePressure,
+  buildInitialCandidates,
+  buildNextCandidates,
+  buildOpeningVillagerSpeeches,
+  buildOracleSeed,
+  buildWorldStateSnapshot,
+  computePreRoundPressure,
+  computeVillagerCount,
+  createInitialHiddenState,
+  createInitialStageState,
+  evaluateStageTransition,
+  fetchSilenceStatusVillagers,
+  generateEvent,
+  generateNarrative,
+  generatedEventsToCivilization,
+  getActiveWindow,
+  getInitialPerspectives,
   isSilenceChoice,
-  pushOracleSlot,
-  resetSlotCounter,
-  type CharacterAppearance,
-  type OracleSlot,
+  nextConsecutiveSilenceCount,
+  normalizeOracle,
+  ORACLE_TEMPLATE_MAP,
+  pickOracleFallbackSpeech,
+  pickPerspectivesForRound,
+  processLayer2Result,
+  pushOracleSeed,
+  resetSeedCounter,
+  resolveValueAnchorForLayer2,
+  shouldIncludeSceneGuide,
+  SILENCE_PLAYER_LABEL,
+  unlockPerspectivesForStage,
+  villagerSpeechesToAppearance,
+  type CandidateCard,
   type OracleVisualState,
   type PlayerChoice,
+  type StageState,
 } from '../game';
 
 export type AppScreen = 'title' | 'game';
 export type MainView = 'idle' | 'casting';
+export type CyclePhase = 'opening' | 'awaiting_oracle' | 'processing';
 
 export type ChatRole = 'oracle' | 'player';
 
@@ -40,17 +69,13 @@ export interface ChatMessage {
   cycleIndex: number;
 }
 
-export type RevealStep = 'slots' | 'events' | 'oracle' | 'villagers' | 'chronicle';
-
-const REVEAL_STEPS: RevealStep[] = [
-  'slots',
-  'events',
-  'oracle',
-  'villagers',
-  'chronicle',
-];
-
-const REVEAL_DELAY_MS = 1500;
+const PROCESSING_MESSAGES = [
+  '神谕者正在记录这段历史…',
+  '历史正在被书写…',
+  '文明在低语，请稍候…',
+  '见证者，世界正在回应你。',
+  '神谕者在倾听时间的回声…',
+] as const;
 
 let chatIdCounter = 0;
 
@@ -59,41 +84,41 @@ function nextChatId(): string {
   return `chat-${chatIdCounter}`;
 }
 
-function mapVillagers(
-  script: ReturnType<typeof getCycleScript>,
-  cycleIndex: number,
-): CharacterAppearance[] {
-  return script.villagers.map((v) => ({
-    role: v.role,
-    turn: cycleIndex + 1,
-    lineText: v.line,
-  }));
+function pickProcessingMessage(): string {
+  const idx = Math.floor(Math.random() * PROCESSING_MESSAGES.length);
+  return PROCESSING_MESSAGES[idx] ?? PROCESSING_MESSAGES[0];
 }
+
+export type StatusPanelView = WorldStatePanelSnapshot & {
+  tendencies: { name: string; bar: string; degreeLabel: string; value: number }[];
+};
 
 export interface GameContextValue {
   screen: AppScreen;
   mainView: MainView;
-  cycleIndex: number;
-  autoRevealing: boolean;
-  revealStep: RevealStep | null;
-  revealedSteps: Set<RevealStep>;
+  cyclePhase: CyclePhase;
+  roundNumber: number;
+  processingMessage: string;
+  eventsReady: boolean;
   statusPanelOpen: boolean;
   restartConfirmOpen: boolean;
-  activeSlots: OracleSlot[];
-  allSlotsEver: OracleSlot[];
-  chronicleEntries: string[];
+  activeOracleWindow: OracleSeed[];
+  fullOracleHistory: OracleSeed[];
+  chronicleEntries: ChronicleEntry[];
   currentChronicleText: string;
   chatLog: ChatMessage[];
-  currentEvents: [string, string];
+  currentEvents: CivilizationEvent[];
+  memoryTreesByEventId: Record<string, MemoryTreeNode[]>;
   latestOracleSpeech: string;
-  currentVillagers: CharacterAppearance[];
-  currentCandidates: string[];
-  currentStatusSnapshot: StatusPanelMock;
+  currentVillagers: ReturnType<typeof villagerSpeechesToAppearance>;
+  candidateCards: CandidateCard[];
+  statusSnapshot: StatusPanelView;
   selectedChoice: PlayerChoice | null;
   freeTextInput: string;
   oracleVisualState: OracleVisualState;
   showDimOverlay: boolean;
   drawerExpanded: boolean;
+  pendingMythicEcho: boolean;
   startGame: () => void;
   openCasting: () => void;
   closeCasting: () => void;
@@ -109,84 +134,80 @@ export interface GameContextValue {
 
 const GameContext = createContext<GameContextValue | null>(null);
 
+function emptyStatusSnapshot(): StatusPanelView {
+  return {
+    stage: '萌芽时代',
+    traitDescriptions: [],
+    currentTitle: null,
+    recentEvents: [],
+    activeOracleWindow: [],
+    fullOracleHistory: [],
+    fullChronicle: [],
+    unlockedPerspectives: [],
+    tendencies: [],
+  };
+}
+
 export function GameProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<AppScreen>('title');
   const [mainView, setMainView] = useState<MainView>('idle');
-  const [cycleIndex, setCycleIndex] = useState(0);
-  const [autoRevealing, setAutoRevealing] = useState(false);
-  const [revealStep, setRevealStep] = useState<RevealStep | null>(null);
-  const [revealedSteps, setRevealedSteps] = useState<Set<RevealStep>>(
-    () => new Set(),
-  );
+  const [cyclePhase, setCyclePhase] = useState<CyclePhase>('opening');
+  const [roundNumber, setRoundNumber] = useState(0);
+  const [processingMessage, setProcessingMessage] = useState('');
+  const [eventsReady, setEventsReady] = useState(false);
   const [statusPanelOpen, setStatusPanelOpen] = useState(false);
   const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
 
-  const [activeSlots, setActiveSlots] = useState<OracleSlot[]>([]);
-  const [allSlotsEver, setAllSlotsEver] = useState<OracleSlot[]>([]);
-  const [chronicleEntries, setChronicleEntries] = useState<string[]>([]);
+  const [hiddenState, setHiddenState] = useState<HiddenState>(() =>
+    createInitialHiddenState(),
+  );
+  const [stageState, setStageState] = useState<StageState>(() =>
+    createInitialStageState(),
+  );
+  const [unlockedPerspectives, setUnlockedPerspectives] = useState<string[]>(
+    () => getInitialPerspectives(),
+  );
+  const [oracleWindow, setOracleWindow] = useState<OracleSeed[]>([]);
+  const [fullOracleHistory, setFullOracleHistory] = useState<OracleSeed[]>([]);
+  const [currentTitle, setCurrentTitle] = useState<DivineTitle | null>(null);
+  const [eventHistory, setEventHistory] = useState<CivilizationEvent[]>([]);
+  const [memoryTreesByEventId, setMemoryTreesByEventId] = useState<
+    Record<string, MemoryTreeNode[]>
+  >({});
+  const [chronicleEntries, setChronicleEntries] = useState<ChronicleEntry[]>(
+    [],
+  );
   const [currentChronicleText, setCurrentChronicleText] = useState('');
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
-  const [currentEvents, setCurrentEvents] = useState<[string, string]>(['', '']);
+  const [currentEvents, setCurrentEvents] = useState<CivilizationEvent[]>([]);
   const [latestOracleSpeech, setLatestOracleSpeech] = useState('');
   const [currentVillagers, setCurrentVillagers] = useState<
-    CharacterAppearance[]
+    ReturnType<typeof villagerSpeechesToAppearance>
   >([]);
-  const [currentCandidates, setCurrentCandidates] = useState<string[]>([]);
-  const [currentStatusSnapshot, setCurrentStatusSnapshot] =
-    useState<StatusPanelMock>(getCycleScript(0).statusSnapshot);
+  const [candidateCards, setCandidateCards] = useState<CandidateCard[]>(() =>
+    buildInitialCandidates(),
+  );
+  const [traitDescriptions, setTraitDescriptions] = useState<string[]>([]);
+  const [statusSnapshot, setStatusSnapshot] = useState<StatusPanelView>(
+    emptyStatusSnapshot,
+  );
   const [selectedChoice, setSelectedChoice] = useState<PlayerChoice | null>(
     null,
   );
   const [freeTextInput, setFreeTextInput] = useState('');
   const [oracleVisualState, setOracleVisualState] =
-    useState<OracleVisualState>('idle');
+    useState<OracleVisualState>('listening');
+  const [consecutiveSilenceCount, setConsecutiveSilenceCount] = useState(0);
+  const [lastSceneGuideRound, setLastSceneGuideRound] = useState(0);
+  const [hadMythicLastRound, setHadMythicLastRound] = useState(false);
+  const [pendingMythicEcho, setPendingMythicEcho] = useState(false);
 
-  const revealTimeoutRef = useRef<number | null>(null);
-  const pendingRevealRef = useRef<{
-    mode: 'opening' | 'postOracle';
-    scriptIndex: number;
-    pendingSlots?: OracleSlot[];
-    playerText?: string;
-  } | null>(null);
+  const processingRef = useRef(false);
   const pendingOpeningRef = useRef(false);
 
   const showDimOverlay = mainView === 'casting';
   const drawerExpanded = mainView === 'casting';
-
-  const clearRevealTimeout = useCallback(() => {
-    if (revealTimeoutRef.current !== null) {
-      window.clearTimeout(revealTimeoutRef.current);
-      revealTimeoutRef.current = null;
-    }
-  }, []);
-
-  const resetAll = useCallback(() => {
-    clearRevealTimeout();
-    pendingRevealRef.current = null;
-    pendingOpeningRef.current = false;
-    chatIdCounter = 0;
-    resetSlotCounter();
-    setMainView('idle');
-    setCycleIndex(0);
-    setAutoRevealing(false);
-    setRevealStep(null);
-    setRevealedSteps(new Set());
-    setStatusPanelOpen(false);
-    setRestartConfirmOpen(false);
-    setActiveSlots([]);
-    setAllSlotsEver([]);
-    setChronicleEntries([]);
-    setCurrentChronicleText('');
-    setChatLog([]);
-    setCurrentEvents(['', '']);
-    setLatestOracleSpeech('');
-    setCurrentVillagers([]);
-    setCurrentCandidates(getCycleScript(0).candidateCardIds);
-    setCurrentStatusSnapshot(getCycleScript(0).statusSnapshot);
-    setSelectedChoice(null);
-    setFreeTextInput('');
-    setOracleVisualState('listening');
-  }, [clearRevealTimeout]);
+  const isProcessing = cyclePhase === 'processing';
 
   const appendChat = useCallback(
     (role: ChatRole, text: string, atCycle: number) => {
@@ -198,103 +219,52 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const applyRevealStep = useCallback(
-    (
-      step: RevealStep,
-      script: ReturnType<typeof getCycleScript>,
-      pendingSlots?: OracleSlot[],
-    ) => {
-      switch (step) {
-        case 'slots':
-          if (pendingSlots) {
-            setActiveSlots(pendingSlots);
-          }
-          break;
-        case 'events':
-          setCurrentEvents(script.events);
-          break;
-        case 'oracle':
-          setLatestOracleSpeech(script.oracleAfterReveal);
-          setOracleVisualState('speaking');
-          appendChat('oracle', script.oracleAfterReveal, script.cycleIndex);
-          break;
-        case 'villagers':
-          setCurrentVillagers(mapVillagers(script, script.cycleIndex));
-          break;
-        case 'chronicle':
-          setCurrentChronicleText(script.chronicle);
-          setChronicleEntries((prev) => [...prev, script.chronicle]);
-          setCurrentStatusSnapshot(script.statusSnapshot);
-          break;
-        default:
-          break;
-      }
-      setRevealedSteps((prev) => new Set([...prev, step]));
-      setRevealStep(step);
-    },
-    [appendChat],
-  );
+  const resetAll = useCallback(() => {
+    processingRef.current = false;
+    pendingOpeningRef.current = false;
+    chatIdCounter = 0;
+    resetSeedCounter();
+    setMainView('idle');
+    setCyclePhase('opening');
+    setRoundNumber(0);
+    setProcessingMessage('');
+    setEventsReady(false);
+    setStatusPanelOpen(false);
+    setRestartConfirmOpen(false);
+    setHiddenState(createInitialHiddenState());
+    setStageState(createInitialStageState());
+    setUnlockedPerspectives(getInitialPerspectives());
+    setOracleWindow([]);
+    setFullOracleHistory([]);
+    setCurrentTitle(null);
+    setEventHistory([]);
+    setMemoryTreesByEventId({});
+    setChronicleEntries([]);
+    setCurrentChronicleText('');
+    setChatLog([]);
+    setCurrentEvents([]);
+    setLatestOracleSpeech('');
+    setCurrentVillagers([]);
+    setCandidateCards(buildInitialCandidates());
+    setTraitDescriptions([]);
+    setStatusSnapshot(emptyStatusSnapshot());
+    setSelectedChoice(null);
+    setFreeTextInput('');
+    setOracleVisualState('listening');
+    setConsecutiveSilenceCount(0);
+    setLastSceneGuideRound(0);
+    setHadMythicLastRound(false);
+    setPendingMythicEcho(false);
+  }, []);
 
-  const runRevealSequence = useCallback(
-    (
-      mode: 'opening' | 'postOracle',
-      scriptIndex: number,
-      pendingSlots?: OracleSlot[],
-    ) => {
-      clearRevealTimeout();
-      const script = getCycleScript(scriptIndex);
-      pendingRevealRef.current = { mode, scriptIndex, pendingSlots };
-      setAutoRevealing(true);
-      setRevealedSteps(new Set());
-      setRevealStep(null);
-
-      let stepIndex = 0;
-
-      const advance = () => {
-        const step = REVEAL_STEPS[stepIndex];
-        if (!step) {
-          setAutoRevealing(false);
-          setRevealStep(null);
-          pendingRevealRef.current = null;
-          if (mode === 'postOracle') {
-            setCycleIndex((prev) => (prev + 1) % CYCLE_COUNT);
-            setOracleVisualState('idle');
-          }
-          return;
-        }
-
-        if (mode === 'opening' && step === 'slots') {
-          stepIndex += 1;
-          advance();
-          return;
-        }
-
-        if (mode === 'opening' && step === 'oracle') {
-          setLatestOracleSpeech(script.oracleOpening);
-          setOracleVisualState('speaking');
-          appendChat('oracle', script.oracleOpening, script.cycleIndex);
-          setRevealedSteps((prev) => new Set([...prev, step]));
-          setRevealStep(step);
-        } else if (mode === 'opening' && step === 'chronicle') {
-          stepIndex += 1;
-          advance();
-          return;
-        } else {
-          applyRevealStep(
-            step,
-            script,
-            step === 'slots' ? pendingSlots : undefined,
-          );
-        }
-
-        stepIndex += 1;
-        revealTimeoutRef.current = window.setTimeout(advance, REVEAL_DELAY_MS);
-      };
-
-      advance();
-    },
-    [applyRevealStep, appendChat, clearRevealTimeout],
-  );
+  const runOpening = useCallback(() => {
+    const villagers = buildOpeningVillagerSpeeches();
+    setCurrentVillagers(villagerSpeechesToAppearance(villagers, 0));
+    setLatestOracleSpeech(OPENING_ORACLE_SPEECH);
+    setOracleVisualState('speaking');
+    appendChat('oracle', OPENING_ORACLE_SPEECH, 0);
+    setCyclePhase('awaiting_oracle');
+  }, [appendChat]);
 
   const startGame = useCallback(() => {
     resetAll();
@@ -305,23 +275,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (screen === 'game' && pendingOpeningRef.current) {
       pendingOpeningRef.current = false;
-      const script = getCycleScript(0);
-      setCurrentCandidates(script.candidateCardIds);
-      runRevealSequence('opening', 0);
+      runOpening();
     }
-  }, [screen, runRevealSequence]);
-
-  useEffect(() => () => clearRevealTimeout(), [clearRevealTimeout]);
+  }, [screen, runOpening]);
 
   const openCasting = useCallback(() => {
-    if (autoRevealing) return;
-    const script = getCycleScript(cycleIndex);
-    setCurrentCandidates(script.candidateCardIds);
+    if (isProcessing || cyclePhase !== 'awaiting_oracle') return;
     setSelectedChoice(null);
     setFreeTextInput('');
     setMainView('casting');
     setOracleVisualState('idle');
-  }, [autoRevealing, cycleIndex]);
+  }, [isProcessing, cyclePhase]);
 
   const closeCasting = useCallback(() => {
     setMainView('idle');
@@ -342,44 +306,517 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const finishRound = useCallback(
+    async (input: {
+      nextRound: number;
+      latestEventSummary: string;
+      mythicRelease: boolean;
+      wasSilence: boolean;
+      traits: string[];
+    }) => {
+      const activeWindow = getActiveWindow(oracleWindow);
+      let nextCards = candidateCards;
+      try {
+        nextCards = await buildNextCandidates({
+          activeWindow,
+          traitDescriptions: input.traits,
+          latestEventSummary: input.latestEventSummary,
+        });
+      } catch {
+        nextCards = buildInitialCandidates();
+      }
+      setCandidateCards(nextCards);
+      setRoundNumber(input.nextRound);
+      setConsecutiveSilenceCount((c) =>
+        nextConsecutiveSilenceCount(c, input.wasSilence),
+      );
+      setHadMythicLastRound(input.mythicRelease);
+      if (input.mythicRelease) {
+        setPendingMythicEcho(true);
+      }
+      setCyclePhase('awaiting_oracle');
+      setEventsReady(false);
+      setProcessingMessage('');
+      setOracleVisualState('idle');
+      processingRef.current = false;
+    },
+    [oracleWindow, candidateCards],
+  );
+
+  const applyLayer3AndSync = useCallback(
+    (
+      layer3: Awaited<ReturnType<typeof generateNarrative>>,
+      events: CivilizationEvent[],
+      nextRound: number,
+      mythicRelease: boolean,
+      includeSceneGuide: boolean,
+      syncState: {
+        hidden: HiddenState;
+        stage: StageState;
+        history: CivilizationEvent[];
+        chronicle: ChronicleEntry[];
+        window: OracleSeed[];
+        oracleHist: OracleSeed[];
+        perspectives: string[];
+        title: DivineTitle | null;
+      },
+    ) => {
+      setCurrentVillagers(
+        villagerSpeechesToAppearance(layer3.villagerSpeeches, nextRound),
+      );
+      setCurrentChronicleText(layer3.chronicle.text);
+      setChronicleEntries(syncState.chronicle);
+      setLatestOracleSpeech(layer3.oracleSpeech);
+      setOracleVisualState('speaking');
+      appendChat('oracle', layer3.oracleSpeech, nextRound);
+      setTraitDescriptions(layer3.traitDescriptions);
+
+      const trees: Record<string, MemoryTreeNode[]> = {};
+      for (const evt of events) {
+        trees[evt.id] = evt.memoryTreeNodes;
+      }
+      setMemoryTreesByEventId((prev) => ({ ...prev, ...trees }));
+
+      const snap = buildWorldStateSnapshot({
+        hiddenState: syncState.hidden,
+        stageState: syncState.stage,
+        traitDescriptions: layer3.traitDescriptions,
+        currentTitle: syncState.title,
+        eventHistory: syncState.history,
+        oracleWindow: syncState.window,
+        fullOracleHistory: syncState.oracleHist,
+        fullChronicle: syncState.chronicle,
+        unlockedPerspectives: syncState.perspectives,
+      });
+      setStatusSnapshot({ ...snap, tendencies: snap.tendencies });
+      if (layer3.traitDescriptions.length) {
+        setCurrentTitle(snap.currentTitle);
+      }
+
+      if (includeSceneGuide) {
+        setLastSceneGuideRound(nextRound);
+      }
+      setHadMythicLastRound(mythicRelease);
+    },
+    [appendChat],
+  );
+
+  const runSilenceRound = useCallback(async () => {
+    if (processingRef.current) return;
+    processingRef.current = true;
+    const nextRound = roundNumber + 1;
+    const activeWindow = getActiveWindow(oracleWindow);
+
+    setCyclePhase('processing');
+    setProcessingMessage(pickProcessingMessage());
+    setEventsReady(false);
+    setMainView('idle');
+
+    let stateAfterSilence = applySilencePressure(hiddenState, activeWindow);
+    setHiddenState(stateAfterSilence);
+
+    try {
+      const statusResult = await fetchSilenceStatusVillagers({
+        unlockedPerspectives,
+        consecutiveSilenceCount: consecutiveSilenceCount + 1,
+      });
+      setCurrentVillagers(
+        villagerSpeechesToAppearance(statusResult.speeches, nextRound),
+      );
+    } catch {
+      /* keep prior villagers on failure */
+    }
+
+    let layer2;
+    try {
+      layer2 = await generateEvent({
+        hiddenState: stateAfterSilence,
+        activeOracleWindow: activeWindow,
+        roundNumber: nextRound,
+        isSilenceRound: true,
+      });
+    } catch {
+      layer2 = {
+        events: [
+          {
+            eventSummary: '人们开始回头翻找旧的神谕。',
+            misinterpretationRationale: '沉默中被过度解读。',
+            memoryTreeNodes: [],
+            isMythicEvent: false,
+          },
+          {
+            eventSummary: '祭司阶层在古卷中寻找解释。',
+            misinterpretationRationale: '旧谕被重新诵读。',
+            memoryTreeNodes: [],
+            isMythicEvent: false,
+          },
+        ],
+        delta: {},
+        interpretation_drift: 0.35,
+        isMythicRelease: false,
+      } as Awaited<ReturnType<typeof generateEvent>>;
+    }
+
+    const events = generatedEventsToCivilization(layer2.events);
+    setCurrentEvents(events);
+    setEventHistory((prev) => [...prev, ...events]);
+    setEventsReady(true);
+
+    const anchor = resolveValueAnchorForLayer2(stateAfterSilence);
+    stateAfterSilence = processLayer2Result({
+      hiddenState: stateAfterSilence,
+      layer2,
+      valueAnchor: anchor,
+      preRoundPressure: stateAfterSilence.drift_pressure,
+    });
+    setHiddenState(stateAfterSilence);
+
+    const transition = evaluateStageTransition({
+      stageState,
+      hiddenState: stateAfterSilence,
+      driftPressure: stateAfterSilence.drift_pressure,
+      hadMythicRelease: layer2.isMythicRelease,
+    });
+    setStageState(transition.stageState);
+    if (transition.stageChanged) {
+      setUnlockedPerspectives((prev) =>
+        unlockPerspectivesForStage(prev, transition.newStage),
+      );
+    }
+
+    const perspectives = pickPerspectivesForRound(unlockedPerspectives, 1);
+
+    let layer3;
+    try {
+      layer3 = await generateNarrative({
+        events: layer2.events,
+        hiddenState: stateAfterSilence,
+        roundNumber: nextRound,
+        unlockedPerspectives,
+        flags: {
+          villagerCount: 1,
+          perspectives,
+          isMythicRelease: layer2.isMythicRelease,
+          includeSceneGuide: false,
+          isSilenceRound: true,
+          consecutiveSilenceCount: consecutiveSilenceCount + 1,
+        },
+      });
+    } catch {
+      layer3 = {
+        villagerSpeeches: perspectives.map((p, i) => ({
+          id: `v-fb-${i}`,
+          text: '变化来得比预想更快。',
+          perspective: p,
+          triggeredAt: Date.now(),
+          triggerReason: '事件反应' as const,
+        })),
+        chronicle: {
+          id: `c-fb-${Date.now()}`,
+          text: `第${nextRound}纪元，天空沉寂，旧谕被重新解读。`,
+          relatedEventId: events[0]?.id ?? '',
+          timestamp: Date.now(),
+        },
+        oracleSpeech: pickOracleFallbackSpeech(),
+        traitDescriptions: traitDescriptions.length
+          ? traitDescriptions
+          : ['谨慎', '口耳相传'],
+      };
+    }
+
+    applyLayer3AndSync(
+      layer3,
+      events,
+      nextRound,
+      layer2.isMythicRelease,
+      false,
+      {
+        hidden: stateAfterSilence,
+        stage: transition.stageState,
+        history: [...eventHistory, ...events],
+        chronicle: [...chronicleEntries, layer3.chronicle],
+        window: oracleWindow,
+        oracleHist: fullOracleHistory,
+        perspectives: transition.stageChanged
+          ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
+          : unlockedPerspectives,
+        title: currentTitle,
+      },
+    );
+
+    await finishRound({
+      nextRound,
+      latestEventSummary: events[0]?.summary ?? '',
+      mythicRelease: layer2.isMythicRelease,
+      wasSilence: true,
+      traits: layer3.traitDescriptions,
+    });
+  }, [
+    roundNumber,
+    oracleWindow,
+    hiddenState,
+    unlockedPerspectives,
+    consecutiveSilenceCount,
+    stageState,
+    chronicleEntries,
+    currentTitle,
+    eventHistory,
+    fullOracleHistory,
+    traitDescriptions,
+    applyLayer3AndSync,
+    finishRound,
+  ]);
+
+  const runOracleRound = useCallback(
+    async (playerText: string, semanticOrigin: 'preset' | 'freeform') => {
+      if (processingRef.current) return;
+      processingRef.current = true;
+      const nextRound = roundNumber + 1;
+      const activeWindow = getActiveWindow(oracleWindow);
+
+      setCyclePhase('processing');
+      setProcessingMessage(pickProcessingMessage());
+      setEventsReady(false);
+      setMainView('idle');
+
+      let currentSeed: OracleSeed;
+      try {
+        currentSeed = await normalizeOracle(playerText, semanticOrigin);
+      } catch {
+        const template = Object.values(ORACLE_TEMPLATE_MAP).find(
+          (t) => t.oracle_text === playerText,
+        );
+        currentSeed = template
+          ? buildOracleSeed(template, semanticOrigin)
+          : buildOracleSeed(
+              {
+                id: 'fallback',
+                oracle_text: playerText,
+                category: '秩序观',
+                intensity: 0.5,
+                interpretation_scope: 'worldview',
+                cognitive_operation: 'amplify',
+                value_anchor: '秩序',
+              },
+              semanticOrigin,
+            );
+      }
+
+      const nextWindow = pushOracleSeed(oracleWindow, currentSeed);
+      setOracleWindow(nextWindow);
+      setFullOracleHistory((prev) => [...prev, currentSeed]);
+
+      const pressureResult = computePreRoundPressure({
+        hiddenState,
+        activeWindow,
+        currentSeed,
+        fullHistory: [...fullOracleHistory, currentSeed],
+        isSilence: false,
+      });
+
+      let layer2;
+      try {
+        layer2 = await generateEvent({
+          hiddenState: {
+            ...hiddenState,
+            drift_pressure: pressureResult.pressure,
+          },
+          activeOracleWindow: getActiveWindow(nextWindow),
+          currentOracleSeed: currentSeed,
+          roundNumber: nextRound,
+          isSilenceRound: false,
+        });
+      } catch {
+        layer2 = {
+          events: [
+            {
+              eventSummary: `人们开始以新的方式理解「${currentSeed.oracle_text}」。`,
+              misinterpretationRationale: '神谕被字面理解。',
+              memoryTreeNodes: [],
+              isMythicEvent: false,
+            },
+            {
+              eventSummary: '村落里流传着与此相关的议论。',
+              misinterpretationRationale: '不同群体产生分歧性解读。',
+              memoryTreeNodes: [],
+              isMythicEvent: false,
+            },
+          ],
+          delta: { [currentSeed.value_anchor]: '↑' },
+          interpretation_drift: 0.35,
+          isMythicRelease: pressureResult.isMythicRelease,
+        } as Awaited<ReturnType<typeof generateEvent>>;
+      }
+
+      const events = generatedEventsToCivilization(layer2.events);
+      setCurrentEvents(events);
+      setEventHistory((prev) => [...prev, ...events]);
+      setEventsReady(true);
+
+      let newHidden = processLayer2Result({
+        hiddenState,
+        layer2,
+        valueAnchor: currentSeed.value_anchor,
+        preRoundPressure: pressureResult.pressure,
+      });
+      setHiddenState(newHidden);
+
+      const transition = evaluateStageTransition({
+        stageState,
+        hiddenState: newHidden,
+        driftPressure: newHidden.drift_pressure,
+        hadMythicRelease: layer2.isMythicRelease,
+      });
+      setStageState(transition.stageState);
+      if (transition.stageChanged) {
+        setUnlockedPerspectives((prev) =>
+          unlockPerspectivesForStage(prev, transition.newStage),
+        );
+      }
+
+      const villagerCount = computeVillagerCount(
+        layer2.interpretation_drift,
+        newHidden,
+      );
+      const perspectives = pickPerspectivesForRound(
+        unlockedPerspectives,
+        villagerCount,
+      );
+      const includeSceneGuide = shouldIncludeSceneGuide(
+        nextRound,
+        lastSceneGuideRound,
+        hadMythicLastRound,
+      );
+
+      let layer3;
+      try {
+        layer3 = await generateNarrative({
+          currentOracleSeed: currentSeed,
+          events: layer2.events,
+          hiddenState: newHidden,
+          roundNumber: nextRound,
+          unlockedPerspectives,
+          flags: {
+            villagerCount,
+            perspectives,
+            isMythicRelease: layer2.isMythicRelease,
+            includeSceneGuide,
+            isSilenceRound: false,
+          },
+        });
+      } catch {
+        layer3 = {
+          villagerSpeeches: perspectives.slice(0, villagerCount).map((p, i) => ({
+            id: `v-fb-${i}`,
+            text: '变化来得比预想更快。',
+            perspective: p,
+            triggeredAt: Date.now(),
+            triggerReason: '事件反应' as const,
+          })),
+          chronicle: {
+            id: `c-fb-${Date.now()}`,
+            text: `第${nextRound}纪元，世界在神谕下悄然偏移。`,
+            relatedEventId: events[0]?.id ?? '',
+            timestamp: Date.now(),
+          },
+          oracleSpeech: pickOracleFallbackSpeech(),
+          traitDescriptions: traitDescriptions.length
+            ? traitDescriptions
+            : ['谨慎', '口耳相传'],
+        };
+      }
+
+      const newPerspectives = transition.stageChanged
+        ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
+        : unlockedPerspectives;
+
+      applyLayer3AndSync(
+        layer3,
+        events,
+        nextRound,
+        layer2.isMythicRelease,
+        includeSceneGuide,
+        {
+          hidden: newHidden,
+          stage: transition.stageState,
+          history: [...eventHistory, ...events],
+          chronicle: [...chronicleEntries, layer3.chronicle],
+          window: nextWindow,
+          oracleHist: [...fullOracleHistory, currentSeed],
+          perspectives: newPerspectives,
+          title: currentTitle,
+        },
+      );
+
+      await finishRound({
+        nextRound,
+        latestEventSummary: events[0]?.summary ?? '',
+        mythicRelease: layer2.isMythicRelease,
+        wasSilence: false,
+        traits: layer3.traitDescriptions,
+      });
+    },
+    [
+      roundNumber,
+      oracleWindow,
+      hiddenState,
+      fullOracleHistory,
+      stageState,
+      unlockedPerspectives,
+      lastSceneGuideRound,
+      hadMythicLastRound,
+      chronicleEntries,
+      currentTitle,
+      eventHistory,
+      traitDescriptions,
+      applyLayer3AndSync,
+      finishRound,
+    ],
+  );
+
   const confirmOracleChoice = useCallback(() => {
+    if (cyclePhase !== 'awaiting_oracle' || processingRef.current) return;
+
     const trimmedFree = freeTextInput.trim();
     const hasFreeText = trimmedFree.length > 0;
+
     if (!selectedChoice && !hasFreeText) return;
 
+    if (selectedChoice && isSilenceChoice(selectedChoice)) {
+      appendChat('player', SILENCE_PLAYER_LABEL, roundNumber);
+      setOracleVisualState('mute');
+      setSelectedChoice(null);
+      setFreeTextInput('');
+      void runSilenceRound();
+      return;
+    }
+
     let playerText: string;
-    let nextSlots = activeSlots;
+    let semanticOrigin: 'preset' | 'freeform' = 'freeform';
 
     if (hasFreeText) {
       playerText = trimmedFree;
-      const newSlot = addFreeformSlot(trimmedFree, cycleIndex + 1);
-      nextSlots = pushOracleSlot(activeSlots, newSlot);
-      setAllSlotsEver((prev) => [...prev, newSlot]);
-    } else if (selectedChoice && isSilenceChoice(selectedChoice)) {
-      playerText = SILENCE_PLAYER_LABEL;
-      setOracleVisualState('mute');
     } else if (selectedChoice) {
-      if (!canActivateCard(selectedChoice, activeSlots)) return;
-      playerText = getCardDisplayText(selectedChoice);
-      const newSlot = addSlotFromCard(selectedChoice, cycleIndex + 1);
-      nextSlots = pushOracleSlot(activeSlots, newSlot);
-      setAllSlotsEver((prev) => [...prev, newSlot]);
+      const card = candidateCards.find((c) => c.id === selectedChoice);
+      playerText = card?.displayText ?? selectedChoice;
+      semanticOrigin = card?.source === 'template' ? 'preset' : 'freeform';
     } else {
       return;
     }
 
-    appendChat('player', playerText, cycleIndex);
-    setMainView('idle');
+    appendChat('player', playerText, roundNumber);
     setSelectedChoice(null);
     setFreeTextInput('');
-    runRevealSequence('postOracle', cycleIndex, nextSlots);
+    void runOracleRound(playerText, semanticOrigin);
   }, [
-    activeSlots,
-    appendChat,
-    cycleIndex,
+    cyclePhase,
     freeTextInput,
-    runRevealSequence,
     selectedChoice,
+    roundNumber,
+    candidateCards,
+    appendChat,
+    runSilenceRound,
+    runOracleRound,
   ]);
 
   const openStatusPanel = useCallback(() => setStatusPanelOpen(true), []);
@@ -397,27 +834,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
     () => ({
       screen,
       mainView,
-      cycleIndex,
-      autoRevealing,
-      revealStep,
-      revealedSteps,
+      cyclePhase,
+      roundNumber,
+      processingMessage,
+      eventsReady,
       statusPanelOpen,
       restartConfirmOpen,
-      activeSlots,
-      allSlotsEver,
+      activeOracleWindow: getActiveWindow(oracleWindow),
+      fullOracleHistory,
       chronicleEntries,
       currentChronicleText,
       chatLog,
       currentEvents,
+      memoryTreesByEventId,
       latestOracleSpeech,
       currentVillagers,
-      currentCandidates,
-      currentStatusSnapshot,
+      candidateCards,
+      statusSnapshot,
       selectedChoice,
       freeTextInput,
       oracleVisualState,
       showDimOverlay,
       drawerExpanded,
+      pendingMythicEcho,
       startGame,
       openCasting,
       closeCasting,
@@ -433,27 +872,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [
       screen,
       mainView,
-      cycleIndex,
-      autoRevealing,
-      revealStep,
-      revealedSteps,
+      cyclePhase,
+      roundNumber,
+      processingMessage,
+      eventsReady,
       statusPanelOpen,
       restartConfirmOpen,
-      activeSlots,
-      allSlotsEver,
+      oracleWindow,
+      fullOracleHistory,
       chronicleEntries,
       currentChronicleText,
       chatLog,
       currentEvents,
+      memoryTreesByEventId,
       latestOracleSpeech,
       currentVillagers,
-      currentCandidates,
-      currentStatusSnapshot,
+      candidateCards,
+      statusSnapshot,
       selectedChoice,
       freeTextInput,
       oracleVisualState,
       showDimOverlay,
       drawerExpanded,
+      pendingMythicEcho,
       startGame,
       openCasting,
       closeCasting,

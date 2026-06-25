@@ -10,6 +10,7 @@ import DimOverlay from '../components/DimOverlay';
 import CastOracleCTA from '../components/CastOracleCTA';
 import CastingBackButton from '../components/CastingBackButton';
 import StatusPanelModal from '../components/StatusPanelModal';
+import ProcessingIndicator from '../components/ProcessingIndicator';
 import RestartConfirmModal from '../components/RestartConfirmModal';
 import './GameScreen.css';
 
@@ -28,6 +29,7 @@ export default function GameScreen() {
         <OraclePanel />
       </main>
       <ChroniclePanel />
+      <ProcessingIndicator />
       <OracleCardDrawer />
       <OracleSlotsPanel />
       <CastOracleCTA />

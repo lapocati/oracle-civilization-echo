@@ -1,4 +1,4 @@
-import type { OracleCardDefinition } from './types';
+import type { OracleCardDefinition } from './uiTypes';
 
 export const ORACLE_CARDS: OracleCardDefinition[] = [
   { id: 'H1', displayText: '不满的声音变少了', anchorDimension: 'happiness' },
