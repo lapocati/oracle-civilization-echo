@@ -105,11 +105,63 @@
   flex-shrink: 0;
 }
 
-.status-panel-modal__rationale {
-  font-size: 0.85rem;
+.status-panel-modal__portrait {
+  font-size: 0.9rem;
   color: var(--color-text-body);
-  margin: 0.35rem 0 0.5rem;
-  line-height: 1.6;
+  margin: 0;
+  line-height: 1.65;
+}
+
+.status-panel-modal__sublabel {
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  color: var(--color-text-muted);
+  letter-spacing: 0.08em;
+  margin: 0.5rem 0 0.35rem;
+}
+
+.status-panel-modal__sublabel:first-of-type {
+  margin-top: 0;
+}
+
+.status-panel-modal__oracle-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.status-panel-modal__oracle-item {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  color: var(--color-text-body);
+  line-height: 1.5;
+  margin-bottom: 0.35rem;
+}
+
+.status-panel-modal__oracle-weight {
+  flex-shrink: 0;
+  color: var(--color-gold-primary);
+  font-size: 0.7rem;
+  min-width: 2.5rem;
+}
+
+.status-panel-modal__list--causal {
+  list-style: none;
+  padding-left: 0;
+}
+
+.status-panel-modal__list--causal li {
+  margin-bottom: 0.5rem;
+}
+
+.status-panel-modal__round-tag {
+  display: inline-block;
+  font-size: 0.65rem;
+  color: var(--color-text-muted);
+  margin-right: 0.4rem;
 }
 
 .status-panel-modal__list {

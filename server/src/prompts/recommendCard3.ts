@@ -1,22 +1,22 @@
 export function buildRecommendCard3Prompt(
-  traitDescriptions: string[],
-  latestEventSummary: string,
+  worldSnapshotText: string,
+  latestCausalNarrative: string,
 ): string {
   return `你是一个神谕推荐系统。基于以下信息，为见证者推荐一条"回应现状"的新神谕：
 
-【当前文明倾向描述】
-${traitDescriptions.join(' / ') || '（暂无）'}
+【当前世界画像】
+${worldSnapshotText || '（暂无）'}
 
-【最新事件摘要】
-${latestEventSummary}
+【最新因果叙述】
+${latestCausalNarrative}
 
 【说明】
-为玩家生成一条"对当下文明状况做出回应"的新神谕。
+为玩家生成一条"对当下世界状况做出回应"的新神谕。
 
 输出格式：
 {
   "recommended_oracle": "新神谕文本（一句话，≤10个汉字，无逗号，表达必须直白、无歧义）",
-  "responds_to": "回应的是哪个现状特征或事件",
+  "responds_to": "回应的是世界画像或因果中的哪个状况",
   "stance": "reinforce | counterbalance",
   "rationale": "为什么推荐这条（内部用，不展示给玩家）",
   "category": "生死观 | 秩序观 | 真理观 | 幸福观 | 权力观 | 时间观 | 美与超越 | 苦难观"

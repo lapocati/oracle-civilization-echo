@@ -1,21 +1,16 @@
 import { Router } from 'express';
 
 import type {
-
+  EvaluateStateResponse,
   GeneratedEvent,
-
   HiddenState,
-
   Layer2Response,
-
   Layer3Response,
-
   OracleSeed,
-
   TriggerReason,
-
   VillagerSpeech,
-
+  WorldMaturity,
+  WorldSnapshot,
 } from '@shared/types.js';
 
 import { pickRandomFallback } from '@shared/oracleFallbacks.js';
@@ -24,801 +19,544 @@ import { chatWithRetry } from '../llm/deepseek.js';
 
 import { buildLayer2Prompt, buildLayer2SilencePrompt } from '../prompts/layer2.js';
 
+import { buildHiddenStateEvalPrompt } from '../prompts/hiddenStateEval.js';
+
+import { buildWorldMaturityEvalPrompt } from '../prompts/worldMaturityEval.js';
+
+import { buildWorldSnapshotPrompt } from '../prompts/worldSnapshot.js';
+
 import {
-
   buildChroniclePrompt,
-
   buildOracleSpeechPrompt,
-
   buildSilenceChroniclePrompt,
-
   buildSilenceEventVillagerPrompt,
-
   buildSilenceOracleSpeechPrompt,
-
   buildSilenceStatusVillagerPrompt,
-
-  buildTraitPrompt,
-
   buildVillagerPrompt,
-
   buildMythicEchoVillagerPrompt,
-
 } from '../prompts/layer3.js';
 
 import {
-
   buildPlaceholderLayer2,
-
   buildPlaceholderLayer2Silence,
-
   buildPlaceholderLayer3,
-
   buildPlaceholderLayer3Silence,
-
+  buildPlaceholderEvaluateState,
+  buildPlaceholderWorldSnapshot,
   chronicleOutputSchema,
-
+  evaluateStateRequestSchema,
   formatChronicleText,
-
   generateEventRequestSchema,
-
   generateNarrativeRequestSchema,
-
-  getDominantDimensions,
-
+  generateWorldSnapshotRequestSchema,
+  hiddenStateEvalOutputSchema,
   mythicEchoVillagerRequestSchema,
-
   oracleSpeechOutputSchema,
-
   parseChronicleOutput,
-
+  parseHiddenStateEval,
   parseLayer2Output,
-
-  sanitizeTraits,
-
+  parseWorldMaturityEval,
   silenceStatusVillagersRequestSchema,
-
-  traitOutputSchema,
-
   villagerOutputSchema,
-
+  worldMaturityEvalOutputSchema,
+  worldSnapshotOutputSchema,
 } from '../validators/schemas.js';
 
 import {
-
-  validateLayer2MemoryTrees,
-
+  validateLayer2CausalNarratives,
+  buildLayer2CausalContext,
   validateOracleSpeech,
-
   validateVillagerOutput,
-
 } from '../validators/narrativeValidation.js';
 
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
 
-
-
 const router = Router();
 
-
-
 router.post(
-
   '/generate-event',
-
   asyncHandler(async (req, res) => {
-
     const body = generateEventRequestSchema.parse(req.body);
-
-    const hiddenState = body.hiddenState as unknown as HiddenState;
-
     const activeOracleWindow = body.activeOracleWindow as OracleSeed[];
-
+    const oracleLibrary = (body.oracleLibrary ?? []) as OracleSeed[];
+    const causalChain = body.causalChain ?? [];
+    const lastMythicRound = body.lastMythicRound ?? null;
+    const roundNumber = body.roundNumber;
+    const recentEventSummaries = body.recentEventSummaries;
     const isSilenceRound = body.isSilenceRound === true;
-
     const currentOracleSeed = body.currentOracleSeed as OracleSeed | undefined;
-
-
+    const layer2Input = {
+      activeOracleWindow,
+      oracleLibrary,
+      causalChain,
+      roundNumber,
+      lastMythicRound,
+      recentEventSummaries,
+    };
+    const causalContext = buildLayer2CausalContext(
+      activeOracleWindow,
+      oracleLibrary,
+      currentOracleSeed,
+    );
 
     let data: Layer2Response;
-
     try {
-
       const prompt = isSilenceRound
-
-        ? buildLayer2SilencePrompt(hiddenState, activeOracleWindow)
-
-        : buildLayer2Prompt(
-
-            hiddenState,
-
-            activeOracleWindow,
-
-            currentOracleSeed!,
-
-          );
-
-
+        ? buildLayer2SilencePrompt(layer2Input)
+        : buildLayer2Prompt(layer2Input, currentOracleSeed!);
 
       data = await chatWithRetry(
-
         (retryHint) => [
-
           {
-
             role: 'system',
-
             content:
-
-              '你是文明事件生成器。只输出 JSON，不要添加任何额外文字。' +
-
+              '你是文明因果叙述者（女祭司口吻）。只输出 JSON，不要添加任何额外文字。' +
               (retryHint ? `\n${retryHint}` : ''),
-
           },
-
           { role: 'user', content: prompt },
-
         ],
-
         (raw) => {
-
-          const parsed = parseLayer2Output(raw, hiddenState.drift_pressure);
-
-          validateLayer2MemoryTrees(parsed.events);
-
+          const parsed = parseLayer2Output(raw, {
+            roundNumber,
+            lastMythicRound,
+          });
+          validateLayer2CausalNarratives(parsed.events, causalContext);
           return parsed;
-
         },
-
       );
-
-      if (data.isMythicRelease) {
-
-        data.events[0].isMythicEvent = true;
-
-        data.events[1].isMythicEvent = true;
-
-      }
-
     } catch (err) {
-
       console.warn('[Layer2 fallback]', err);
-
       data = isSilenceRound
-
-        ? buildPlaceholderLayer2Silence(
-
-            activeOracleWindow,
-
-            hiddenState.drift_pressure,
-
-          )
-
+        ? buildPlaceholderLayer2Silence(activeOracleWindow, roundNumber)
         : buildPlaceholderLayer2(activeOracleWindow, currentOracleSeed!);
-
     }
-
-
 
     res.json({ ok: true, data });
-
   }),
-
 );
 
+router.post(
+  '/generate-world-snapshot',
+  asyncHandler(async (req, res) => {
+    const body = generateWorldSnapshotRequestSchema.parse(req.body);
+    const events = body.events as GeneratedEvent[];
+    const activeOracleWindow = body.activeOracleWindow as OracleSeed[];
+    const causalChain = body.causalChain ?? [];
+    const previousSnapshotText = body.previousSnapshotText ?? null;
 
+    let snapshot: WorldSnapshot;
+    try {
+      const result = await chatWithRetry(
+        (retryHint) => [
+          {
+            role: 'system',
+            content:
+              '你是世界画像撰写者。只输出 JSON，不要添加任何额外文字。' +
+              (retryHint ? `\n${retryHint}` : ''),
+          },
+          {
+            role: 'user',
+            content: buildWorldSnapshotPrompt({
+              previousSnapshotText,
+              activeOracleWindow,
+              events,
+              causalChain,
+              roundNumber: body.roundNumber,
+            }),
+          },
+        ],
+        (raw) => worldSnapshotOutputSchema.parse(raw),
+      );
+
+      snapshot = {
+        id: createId('ws'),
+        text: result.text,
+        basedOnEventIds: body.eventIds,
+        round: body.roundNumber,
+      };
+    } catch (err) {
+      console.warn('[WorldSnapshot fallback]', err);
+      snapshot = buildPlaceholderWorldSnapshot(
+        previousSnapshotText,
+        events,
+        body.roundNumber,
+        body.eventIds,
+      );
+    }
+
+    res.json({ ok: true, data: snapshot });
+  }),
+);
 
 router.post(
-
-  '/silence-status-villagers',
-
+  '/evaluate-state',
   asyncHandler(async (req, res) => {
+    const body = evaluateStateRequestSchema.parse(req.body);
+    const events = body.events as GeneratedEvent[];
+    const previousHiddenState = body.previousHiddenState as HiddenState | undefined;
+    const previousMaturity = body.previousMaturity as WorldMaturity | undefined;
+    const evalInput = {
+      worldSnapshotText: body.worldSnapshotText,
+      events,
+      previousHiddenState,
+      previousMaturity,
+      roundNumber: body.roundNumber,
+    };
 
+    const systemBase = '你是文明状态评估器。只输出 JSON，不要添加任何额外文字。';
+
+    let data: EvaluateStateResponse;
+    try {
+      const [hiddenRaw, maturityRaw] = await Promise.all([
+        chatWithRetry(
+          (retryHint) => [
+            {
+              role: 'system',
+              content: systemBase + (retryHint ? `\n${retryHint}` : ''),
+            },
+            {
+              role: 'user',
+              content: buildHiddenStateEvalPrompt(evalInput),
+            },
+          ],
+          (raw) => hiddenStateEvalOutputSchema.parse(raw),
+        ),
+        chatWithRetry(
+          (retryHint) => [
+            {
+              role: 'system',
+              content: systemBase + (retryHint ? `\n${retryHint}` : ''),
+            },
+            {
+              role: 'user',
+              content: buildWorldMaturityEvalPrompt(evalInput),
+            },
+          ],
+          (raw) => worldMaturityEvalOutputSchema.parse(raw),
+        ),
+      ]);
+
+      data = {
+        hiddenState: parseHiddenStateEval(hiddenRaw, previousHiddenState),
+        worldMaturity: parseWorldMaturityEval(maturityRaw, body.roundNumber),
+      };
+    } catch (err) {
+      console.warn('[EvaluateState fallback]', err);
+      data = buildPlaceholderEvaluateState(
+        previousHiddenState,
+        previousMaturity,
+        body.roundNumber,
+      );
+    }
+
+    res.json({ ok: true, data });
+  }),
+);
+
+router.post(
+  '/silence-status-villagers',
+  asyncHandler(async (req, res) => {
     const body = silenceStatusVillagersRequestSchema.parse(req.body);
-
     const { unlockedPerspectives, consecutiveSilenceCount } = body;
 
-
-
     const systemBase =
-
       '只输出 JSON，不要添加任何额外文字。遵守叙事一致性锁。';
 
-
-
     let speeches: VillagerSpeech[];
-
     try {
-
       const result = await chatWithRetry(
-
         (retryHint) => [
-
           {
-
             role: 'system',
-
             content: systemBase + (retryHint ? `\n${retryHint}` : ''),
-
           },
-
           {
-
             role: 'user',
-
             content: buildSilenceStatusVillagerPrompt(
-
               unlockedPerspectives,
-
               consecutiveSilenceCount,
-
             ),
-
           },
-
         ],
-
         (raw) => villagerOutputSchema.parse(raw),
-
       );
 
       const now = Date.now();
-
       speeches = result.speeches.map((s, i) => ({
-
         id: createId('v'),
-
         text: s.text,
-
         perspective: s.perspective,
-
         triggeredAt: now + i,
-
         triggerReason: s.triggerReason,
-
       }));
-
     } catch (err) {
-
       console.warn('[Silence status villagers fallback]', err);
-
       const now = Date.now();
-
       speeches = unlockedPerspectives.slice(0, 2).map((p, i) => ({
-
         id: createId('v'),
-
         text:
-
           i === 0
-
             ? '天空安静了很久。老人们说，这是好事，说明我们没做错什么。'
-
             : '神沉默了。有些人开始怀疑，有些人却更加虔诚。',
-
         perspective: p,
-
         triggeredAt: now + i,
-
         triggerReason: '沉默状态' as const,
-
       }));
-
     }
 
-
-
     res.json({ ok: true, data: { speeches } });
-
   }),
-
 );
 
-
-
 router.post(
-
   '/generate-narrative',
-
   asyncHandler(async (req, res) => {
-
     const body = generateNarrativeRequestSchema.parse(req.body);
-
     const currentOracleSeed = body.currentOracleSeed as OracleSeed | undefined;
-
     const events = body.events as [GeneratedEvent, GeneratedEvent];
-
-    const hiddenState = body.hiddenState as unknown as HiddenState;
-
+    const worldSnapshotText =
+      body.worldSnapshotText?.trim() || '荒原刚有人聚居，人们开始耕作';
     const { roundNumber, flags } = body;
 
     const {
-
       villagerCount,
-
       perspectives,
-
       isMythicRelease,
-
       includeSceneGuide,
-
       isSilenceRound,
-
       consecutiveSilenceCount = 0,
-
-      stageChanged = false,
-
+      maturityStageChanged,
+      previousMaturityStage,
+      newMaturityStage,
+      stageChanged,
       previousStage,
-
       newStage,
-
-      titleRationale,
-
     } = flags;
 
-
-
-    const stageSpeechOptions = {
-
+    const oracleSpeechOptions = {
+      isMythicRelease,
+      includeSceneGuide,
+      maturityStageChanged,
+      previousMaturityStage,
+      newMaturityStage,
       stageChanged,
-
       previousStage,
-
       newStage,
-
-      titleRationale,
-
     };
 
-
-
     const systemBase =
-
       '只输出 JSON，不要添加任何额外文字。遵守叙事一致性锁。';
 
-
-
     const runWithFallback = async <T>(
-
       fn: () => Promise<T>,
-
       fallback: () => T,
-
     ): Promise<T> => {
-
       try {
-
         return await fn();
-
       } catch (err) {
-
         console.warn('[Layer3 sub-task fallback]', err);
-
         return fallback();
-
       }
-
     };
-
-
 
     const silenceFallback = () =>
-
       buildPlaceholderLayer3Silence(
-
         roundNumber,
-
         perspectives,
-
         consecutiveSilenceCount,
-
       );
 
-
-
-    const [villagerResult, chronicleResult, oracleResult, traitResult] =
-
-      await Promise.all([
-
-        runWithFallback(
-
-          () =>
-
-            chatWithRetry(
-
-              (retryHint) => [
-
-                {
-
-                  role: 'system',
-
-                  content: systemBase + (retryHint ? `\n${retryHint}` : ''),
-
-                },
-
-                {
-
-                  role: 'user',
-
-                  content: isSilenceRound
-
-                    ? buildSilenceEventVillagerPrompt(events, perspectives)
-
-                    : buildVillagerPrompt(
-
-                        currentOracleSeed!,
-
-                        events,
-
-                        perspectives,
-
-                        villagerCount,
-
-                      ),
-
-                },
-
-              ],
-
-              (raw) => {
-
-                const parsed = villagerOutputSchema.parse(raw);
-
-                validateVillagerOutput(parsed.speeches);
-
-                return parsed;
-
+    const [villagerResult, chronicleResult, oracleResult] = await Promise.all([
+      runWithFallback(
+        () =>
+          chatWithRetry(
+            (retryHint) => [
+              {
+                role: 'system',
+                content: systemBase + (retryHint ? `\n${retryHint}` : ''),
               },
-
-            ),
-
-          () => ({
-
-            speeches: (isSilenceRound ? silenceFallback() : buildPlaceholderLayer3(roundNumber, perspectives))
-
-              .villagerSpeeches.map((s) => ({
-
-                text: s.text,
-
-                perspective: s.perspective,
-
-                triggerReason: s.triggerReason as '事件反应',
-
-              })),
-
-          }),
-
-        ),
-
-        runWithFallback(
-
-          () =>
-
-            chatWithRetry(
-
-              (retryHint) => [
-
-                {
-
-                  role: 'system',
-
-                  content: systemBase + (retryHint ? `\n${retryHint}` : ''),
-
-                },
-
-                {
-
-                  role: 'user',
-
-                  content: isSilenceRound
-
-                    ? buildSilenceChroniclePrompt(events, roundNumber)
-
-                    : buildChroniclePrompt(events, roundNumber),
-
-                },
-
-              ],
-
-              (raw) => parseChronicleOutput(raw, roundNumber),
-
-            ),
-
-          () => ({
-
-            suffix: isSilenceRound
-
-              ? '天空沉寂，旧谕被重新解读。'
-
-              : '世界在神谕下悄然偏移。',
-
-            relatedEventIndex: 0,
-
-          }),
-
-        ),
-
-        runWithFallback(
-
-          () =>
-
-            chatWithRetry(
-
-              (retryHint) => [
-
-                {
-
-                  role: 'system',
-
-                  content: systemBase + (retryHint ? `\n${retryHint}` : ''),
-
-                },
-
-                {
-
-                  role: 'user',
-
-                  content: isSilenceRound
-
-                    ? buildSilenceOracleSpeechPrompt(
-
-                        events,
-
-                        consecutiveSilenceCount,
-
-                        stageSpeechOptions,
-
-                      )
-
-                    : buildOracleSpeechPrompt(
-
-                        currentOracleSeed!,
-
-                        events,
-
-                        {
-
-                          isMythicRelease,
-
-                          includeSceneGuide,
-
-                          ...stageSpeechOptions,
-
-                        },
-
-                      ),
-
-                },
-
-              ],
-
-              (raw) => {
-
-                const parsed = oracleSpeechOutputSchema.parse(raw);
-
-                validateOracleSpeech(parsed.speech);
-
-                return parsed;
-
+              {
+                role: 'user',
+                content: isSilenceRound
+                  ? buildSilenceEventVillagerPrompt(
+                      worldSnapshotText,
+                      events,
+                      perspectives,
+                      villagerCount,
+                    )
+                  : buildVillagerPrompt(
+                      worldSnapshotText,
+                      events,
+                      perspectives,
+                      villagerCount,
+                    ),
               },
-
-            ),
-
-          () => ({
-
-            speech: isSilenceRound
-
-              ? silenceFallback().oracleSpeech
-
-              : pickRandomFallback(),
-
-          }),
-
-        ),
-
-        runWithFallback(
-
-          () =>
-
-            chatWithRetry(
-
-              (retryHint) => [
-
-                {
-
-                  role: 'system',
-
-                  content: systemBase + (retryHint ? `\n${retryHint}` : ''),
-
-                },
-
-                { role: 'user', content: buildTraitPrompt(hiddenState) },
-
-              ],
-
-              (raw) => traitOutputSchema.parse(raw),
-
-            ),
-
-          () => ({
-
-            traitDescriptions: (isSilenceRound
-
+            ],
+            (raw) => {
+              const parsed = villagerOutputSchema.parse(raw);
+              validateVillagerOutput(parsed.speeches);
+              return parsed;
+            },
+          ),
+        () => ({
+          speeches: (
+            isSilenceRound
               ? silenceFallback()
-
-              : buildPlaceholderLayer3(roundNumber, perspectives)
-
-            ).traitDescriptions,
-
-          }),
-
-        ),
-
-      ]);
-
-
-
-    const allSpeeches = [...villagerResult.speeches];
-
-
-
-    const now = Date.now();
-
-    const eventIndex = chronicleResult.relatedEventIndex ?? 0;
-
-    const dominant = getDominantDimensions(
-      hiddenState as unknown as Record<string, number>,
-    );
-
-
-
-    const data: Layer3Response = {
-
-      villagerSpeeches: allSpeeches.map((s, i) => ({
-
-        id: createId('v'),
-
-        text: s.text,
-
-        perspective: s.perspective,
-
-        triggeredAt: now + i,
-
-        triggerReason: s.triggerReason as TriggerReason,
-
-      })),
-
-      chronicle: {
-
-        id: createId('c'),
-
-        text: formatChronicleText(roundNumber, chronicleResult.suffix),
-
-        relatedEventId: createId(`evt-${eventIndex}`),
-
-        timestamp: now,
-
-      },
-
-      oracleSpeech: oracleResult.speech,
-
-      traitDescriptions: sanitizeTraits(
-
-        traitResult.traitDescriptions,
-
-        dominant,
-
+              : buildPlaceholderLayer3(roundNumber, perspectives, villagerCount)
+          ).villagerSpeeches.map((s) => ({
+            text: s.text,
+            perspective: s.perspective,
+            triggerReason: s.triggerReason as '事件反应',
+          })),
+        }),
       ),
 
+      runWithFallback(
+        () =>
+          chatWithRetry(
+            (retryHint) => [
+              {
+                role: 'system',
+                content: systemBase + (retryHint ? `\n${retryHint}` : ''),
+              },
+              {
+                role: 'user',
+                content: isSilenceRound
+                  ? buildSilenceChroniclePrompt(events, roundNumber)
+                  : buildChroniclePrompt(events, roundNumber),
+              },
+            ],
+            (raw) => parseChronicleOutput(raw, roundNumber),
+          ),
+        () => ({
+          suffix: isSilenceRound
+            ? '天空沉寂，旧谕被重新解读。'
+            : '世界在神谕下悄然偏移。',
+          relatedEventIndex: 0,
+        }),
+      ),
+
+      runWithFallback(
+        () =>
+          chatWithRetry(
+            (retryHint) => [
+              {
+                role: 'system',
+                content: systemBase + (retryHint ? `\n${retryHint}` : ''),
+              },
+              {
+                role: 'user',
+                content: isSilenceRound
+                  ? buildSilenceOracleSpeechPrompt(
+                      events,
+                      worldSnapshotText,
+                      consecutiveSilenceCount,
+                      oracleSpeechOptions,
+                    )
+                  : buildOracleSpeechPrompt(
+                      currentOracleSeed!,
+                      events,
+                      worldSnapshotText,
+                      oracleSpeechOptions,
+                    ),
+              },
+            ],
+            (raw) => {
+              const parsed = oracleSpeechOutputSchema.parse(raw);
+              validateOracleSpeech(parsed.speech);
+              return parsed;
+            },
+          ),
+        () => ({
+          speech: isSilenceRound
+            ? silenceFallback().oracleSpeech
+            : pickRandomFallback(),
+        }),
+      ),
+    ]);
+
+    const now = Date.now();
+    const eventIndex = chronicleResult.relatedEventIndex ?? 0;
+
+    const data: Layer3Response = {
+      villagerSpeeches: villagerResult.speeches.map((s, i) => ({
+        id: createId('v'),
+        text: s.text,
+        perspective: s.perspective,
+        triggeredAt: now + i,
+        triggerReason: s.triggerReason as TriggerReason,
+      })),
+      chronicle: {
+        id: createId('c'),
+        text: formatChronicleText(roundNumber, chronicleResult.suffix),
+        relatedEventId: createId(`evt-${eventIndex}`),
+        timestamp: now,
+      },
+      oracleSpeech: oracleResult.speech,
+      traitDescriptions: [],
     };
 
-
-
     res.json({ ok: true, data });
-
   }),
-
 );
 
-
-
 router.post(
-
   '/mythic-echo-villager',
-
   asyncHandler(async (req, res) => {
-
     const body = mythicEchoVillagerRequestSchema.parse(req.body);
-
     const events = body.events as [GeneratedEvent, GeneratedEvent];
-
     const { perspective } = body;
+    const worldSnapshotText =
+      (req.body as { worldSnapshotText?: string }).worldSnapshotText ?? '';
 
     const systemBase =
-
       '只输出 JSON，不要添加任何额外文字。遵守叙事一致性锁。';
 
     let speech: VillagerSpeech;
-
     try {
-
       const result = await chatWithRetry(
-
         (retryHint) => [
-
           {
-
             role: 'system',
-
             content: systemBase + (retryHint ? `\n${retryHint}` : ''),
-
           },
-
           {
-
             role: 'user',
-
-            content: buildMythicEchoVillagerPrompt(events, perspective),
-
+            content: buildMythicEchoVillagerPrompt(
+              worldSnapshotText,
+              events,
+              perspective,
+            ),
           },
-
         ],
-
         (raw) => {
-
           const parsed = villagerOutputSchema.parse(raw);
-
           validateVillagerOutput(parsed.speeches);
-
           return parsed;
-
         },
-
       );
 
       const s = result.speeches[0]!;
-
       speech = {
-
         id: createId('v'),
-
         text: s.text,
-
         perspective: s.perspective,
-
         triggeredAt: Date.now(),
-
         triggerReason: '神话化回声',
-
       };
-
     } catch (err) {
-
       console.warn('[Mythic echo fallback]', err);
-
       speech = {
-
         id: createId('v'),
-
         text: '有些变化来得太快，快到来不及记住昨天。',
-
         perspective,
-
         triggeredAt: Date.now(),
-
         triggerReason: '神话化回声',
-
       };
-
     }
 
     res.json({ ok: true, data: { speech } });
-
   }),
-
 );
 
-
-
 export default router;
-

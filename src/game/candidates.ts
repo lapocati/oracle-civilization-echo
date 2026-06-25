@@ -152,8 +152,8 @@ export function buildInitialCandidates(): CandidateCard[] {
 
 export async function buildNextCandidates(input: {
   activeWindow: import('@shared/types').OracleSeed[];
-  traitDescriptions: string[];
-  latestEventSummary: string;
+  worldSnapshotText: string;
+  latestCausalNarrative: string;
 }): Promise<CandidateCard[]> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const card1 = pickRandomTemplate();
@@ -164,9 +164,9 @@ export async function buildNextCandidates(input: {
 
     try {
       const rec = await recommendCards({
-        activeOracleWindow: input.activeWindow.filter((s) => s.isActive),
-        traitDescriptions: input.traitDescriptions,
-        latestEventSummary: input.latestEventSummary,
+        activeOracleWindow: input.activeWindow,
+        worldSnapshotText: input.worldSnapshotText,
+        latestCausalNarrative: input.latestCausalNarrative,
         excludeCategories: exclude,
       });
       const normalized = normalizeRecommendData(rec.card2, rec.card3, card1);

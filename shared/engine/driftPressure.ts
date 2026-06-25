@@ -1,3 +1,4 @@
+/** @deprecated v8.0 — drift pressure removed from main loop; retained for migration only */
 import type { HiddenState, OracleSeed, ValueAnchor } from '../types.js';
 import { DRIFT_PRESSURE_CONFIG, VALUE_ANCHORS } from './config.js';
 import { isMythicDrift } from './driftBands.js';

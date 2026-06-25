@@ -1,174 +1,161 @@
-import { getDriftBand } from '@shared/engine/driftBands.js';
-import type { HiddenState, OracleSeed } from '@shared/types.js';
+import { CAUSAL_CONTEXT_LIMIT } from '@shared/engine/config.js';
+import type { CausalChainEntry, OracleSeed } from '@shared/types.js';
 
-function formatOracleWindow(window: OracleSeed[]): string {
-  if (window.length === 0) return '（空）';
-  return window
+export interface Layer2PromptInput {
+  activeOracleWindow: OracleSeed[];
+  oracleLibrary: OracleSeed[];
+  causalChain: CausalChainEntry[];
+  roundNumber: number;
+  lastMythicRound: number | null;
+  recentEventSummaries?: string[];
+}
+
+export interface Layer2SilencePromptInput extends Layer2PromptInput {
+  activeOracleWindow: OracleSeed[];
+}
+
+function formatOracleSeedLine(seed: OracleSeed, label: string): string {
+  const weight = seed.weight ?? (seed.isInActiveSlot ? 1.0 : 0.5);
+  return `${label} id=${seed.id} | weight=${weight} | "${seed.oracle_text}" | category=${seed.category} | intensity=${seed.intensity} | scope=${seed.interpretation_scope} | op=${seed.cognitive_operation} | anchor=${seed.value_anchor}`;
+}
+
+function formatOracleSlots(slots: OracleSeed[]): string {
+  if (slots.length === 0) return '（空）';
+  return slots
+    .map((s, i) => formatOracleSeedLine(s, `槛位${i + 1}`))
+    .join('\n');
+}
+
+function formatOracleLibrary(library: OracleSeed[]): string {
+  if (library.length === 0) return '（空）';
+  return library
+    .map((s, i) => formatOracleSeedLine(s, `库${i + 1}`))
+    .join('\n');
+}
+
+function formatCausalChain(chain: CausalChainEntry[]): string {
+  const recent = chain.slice(-CAUSAL_CONTEXT_LIMIT);
+  if (recent.length === 0) return '（尚无因果记录）';
+  return recent
     .map(
-      (s, i) =>
-        `${i + 1}. id=${s.id} | "${s.oracle_text}" | category=${s.category} | intensity=${s.intensity} | scope=${s.interpretation_scope} | op=${s.cognitive_operation} | anchor=${s.value_anchor}`,
+      (e) =>
+        `第${e.createdAtRound}轮 | ids=${e.relatedOracleIds.join(',') || '—'} | ${e.chainText}`,
     )
     .join('\n');
 }
 
-function formatHiddenState(state: HiddenState): string {
-  return Object.entries(state)
-    .map(([k, v]) => `${k}: ${v}`)
-    .join('\n');
+function formatEventSummaries(summaries: string[] | undefined): string {
+  if (!summaries?.length) return '（无）';
+  return summaries.map((s, i) => `${i + 1}. ${s}`).join('\n');
 }
 
-function driftBandHint(pressure: number): string {
-  const band = getDriftBand(pressure);
-  if (band.label === 'mythic') {
-    return `≥85：神话化释放区间，interpretation_drift 必须严格在 [${band.min}, ${band.max}]，且 isMythicRelease 必须为 true`;
-  }
-  return `interpretation_drift 必须严格在 [${band.min}, ${band.max}]（含边界）`;
+function mythicConstraintBlock(
+  roundNumber: number,
+  lastMythicRound: number | null,
+): string {
+  const gap =
+    lastMythicRound == null ? '∞' : String(roundNumber - lastMythicRound);
+  return `【mythic 间隔】
+当前第 ${roundNumber} 轮；上次 mythic 轮次：${lastMythicRound ?? '从未'}；间隔 ${gap} 轮。
+仅当间隔 ≥4 轮时，才可将 interpretation_drift 设为 mythic 且 isMythicEvent=true。
+不满足时最高只能用 high，并写清误解如何被放大而非神话爆发。`;
 }
+
+const OUTPUT_SCHEMA = `{
+  "events": [
+    {
+      "eventSummary": "≤30字，系统认定已发生的事实",
+      "causal_narrative": "≤150字，女祭司口吻：点明涉及哪些神谕、先前何事、如何长出此事；用「他们先…继而…于是…」等自然因果，禁止学术词",
+      "misinterpretationRationale": "为何在神谕脉络下显得合理（20-60字）",
+      "interpretation_drift": "low|mid|high|mythic",
+      "relatedOracleIds": ["槛位或神谕库中的真实 id"],
+      "isMythicEvent": false
+    }
+  ]
+}`;
+
+const CAUSAL_RULES = `【causal_narrative 硬性要求】
+- 你是女祭司，向见证者口述因果，不是复读神谕原文。
+- 必须写出可追踪的推导链：点出 1–3 条相关神谕（可用「那句关于…的谕」指代，禁止连续堆砌整句神谕原文）。
+- 每个转折要有逻辑支撑；允许文学化，但禁止空泛诗意。
+- 禁止「由于」「导致」「基于」「认知失调」等学术因果词；改用「他们先…继而…于是…」「误以为…转而…」。
+- 字数 ≤150（含标点）。
+
+【interpretation_drift 四档】
+- low：字面理解，偏差轻微
+- mid：断章取义或过度引申
+- high：强烈误读，引发明显冲突或仪式化行为
+- mythic：误解凝结为神话/禁忌/创世叙事（须满足 mythic 间隔）
+
+【事件数量】
+- 默认只输出 1 个事件。
+- 仅当槛位或库内神谕在本轮形成**明显对立/冲突**（如 amplify vs suppress 同一 anchor）时，可输出第 2 个事件，且两条事件视角不同、叙事相关。
+- 无冲突时禁止输出 2 条。
+
+【叙事一致性锁】
+所有事件必须可追溯到：本轮/槛位/库内神谕 + 近期因果链。禁止无关新设定、新人物、新世界观。`;
 
 export function buildLayer2Prompt(
-  hiddenState: HiddenState,
-  activeOracleWindow: OracleSeed[],
+  input: Layer2PromptInput,
   currentOracleSeed: OracleSeed,
 ): string {
-  const pressure = hiddenState.drift_pressure;
-  const band = getDriftBand(pressure);
-  const mythicBlock =
-    band.label === 'mythic'
-      ? `\n【神话化释放】\n当前 drift_pressure≥85，本轮必定触发神话化：isMythicRelease 必须为 true，interpretation_drift 必须在 [0.9, 1.0]。\n`
-      : '';
-  return `你是文明事件生成器。基于神谕历史和隐藏状态，生成本轮的 2 条文明事件及各自独立的记忆树。
+  return `你是文明因果叙述者（女祭司口吻）。基于神谕槛位、神谕库与历史因果，生成本轮文明事件。
 
-【当前隐藏状态】
-${formatHiddenState(hiddenState)}
+【当前轮次】第 ${input.roundNumber} 轮
 
-【活跃神谕窗口（最近4条，最新在最后）】
-${formatOracleWindow(activeOracleWindow)}
+【神谕槛位（容量4，最新在最后）】
+${formatOracleSlots(input.activeOracleWindow)}
 
-【本轮新神谕（OracleSeed）】
-id=${currentOracleSeed.id}
-"${currentOracleSeed.oracle_text}"
-category=${currentOracleSeed.category} | intensity=${currentOracleSeed.intensity}
-interpretation_scope=${currentOracleSeed.interpretation_scope}
-cognitive_operation=${currentOracleSeed.cognitive_operation}
-value_anchor=${currentOracleSeed.value_anchor}
+【神谕库（挤出槛位的历史神谕，含权重）】
+${formatOracleLibrary(input.oracleLibrary)}
 
-【drift_pressure 区间提示】
-当前 drift_pressure=${pressure}。${driftBandHint(pressure)}
+【本轮新神谕】
+${formatOracleSeedLine(currentOracleSeed, '新谕')}
 
-【interpretation_drift 硬性约束】
-你必须输出 interpretation_drift，代表本轮误解强度。
-该值必须严格在 [${band.min}, ${band.max}] 之间（包含边界）。
-请根据你构思的事件，选择最能反映其误解程度的具体数值。
-${mythicBlock}
-【叙事一致性锁】
-所有事件必须可追溯到：当前 OracleSeed + 活跃窗口神谕历史。禁止引入无关的新设定、新人物、新世界观元素。
+【最近 ${CAUSAL_CONTEXT_LIMIT} 条因果叙述】
+${formatCausalChain(input.causalChain)}
+
+【近期事件摘要】
+${formatEventSummaries(input.recentEventSummaries)}
+
+${mythicConstraintBlock(input.roundNumber, input.lastMythicRound)}
+
+${CAUSAL_RULES}
 
 【输出要求】
 严格输出 JSON，不要额外文字：
-
-{
-  "events": [
-    {
-      "eventSummary": "第一条事件摘要（系统认定已发生的事实，20-50字）",
-      "misinterpretationRationale": "为何在神谕脉络下显得合理（20-60字）",
-      "memoryTreeNodes": [
-        { "seedId": "活跃窗口中某条神谕的id", "nodeText": "神谕文本或简短节点描述", "isExplanationBridge": false },
-        { "seedId": "...", "nodeText": "...", "isExplanationBridge": false },
-        { "seedId": "...", "nodeText": "...", "isExplanationBridge": false },
-        { "seedId": "...", "nodeText": "...", "isExplanationBridge": false },
-        { "seedId": "bridge", "nodeText": "【原神谕文本】逐渐被解读为【解读结果】", "isExplanationBridge": true }
-      ],
-      "isMythicEvent": false
-    },
-    {
-      "eventSummary": "第二条事件（与第一条相关但视角/层面不同）",
-      "misinterpretationRationale": "...",
-      "memoryTreeNodes": [ "...同样5个节点，独立记忆树..." ],
-      "isMythicEvent": false
-    }
-  ],
-  "delta": { "维度名": "↑|↓|→", "...": "..." },
-  "interpretation_drift": 0.0-1.0,
-  "isMythicRelease": false
+${OUTPUT_SCHEMA}`;
 }
 
-【记忆树规则】
-- 每条事件恰好 5 个节点：4 个神谕节点（最新→最旧，seedId 必须来自活跃窗口真实 id）+ 1 个解释桥（isExplanationBridge=true）
-- 解释桥格式："【原神谕】" + 被解读为/逐渐被理解为/最终变成了 + "【解读结果】"
-- 禁止使用"由于""导致""基于"等学术因果词
-
-【双事件规则】
-- 2 条事件叙事相关但侧重点不同（如制度层面 vs 日常行为层面）
-- 若 isMythicRelease=true，两条事件的 isMythicEvent 均为 true`;
-}
-
-export function buildLayer2SilencePrompt(
-  hiddenState: HiddenState,
-  activeOracleWindow: OracleSeed[],
-): string {
-  const pressure = hiddenState.drift_pressure;
-  const band = getDriftBand(pressure);
-  const mythicBlock =
-    band.label === 'mythic'
-      ? `\n【神话化释放】\n当前 drift_pressure≥85，本轮必定触发神话化：isMythicRelease 必须为 true，interpretation_drift 必须在 [0.9, 1.0]。\n`
-      : '';
-
-  return `你是文明事件生成器。
+export function buildLayer2SilencePrompt(input: Layer2SilencePromptInput): string {
+  return `你是文明因果叙述者（女祭司口吻）。
 
 【本轮特殊说明】
-见证者本轮选择了沉默，没有降下新的神谕。
+见证者本轮沉默，未降下新神谕。请从槛位、神谕库与既有因果链推导：沉默本身如何被误读、发酵。
 
-请基于以下信息生成本轮事件：
-- 当前文明状态：见下方 HiddenState
-- 活跃神谕窗口（最近4条）：见下方
-- 当前误解压力：${pressure}（本轮因沉默+5）
+【当前轮次】第 ${input.roundNumber} 轮
 
-生成的事件应反映：
-- 文明在没有新神谕输入的情况下，对已有神谕的持续消化/发酵
-- 如果 drift_pressure 因此触发神话化释放，按正常神话化流程处理
+【神谕槛位（最近4条，最新在最后）】
+${formatOracleSlots(input.activeOracleWindow)}
 
-【当前隐藏状态】
-${formatHiddenState(hiddenState)}
+【神谕库】
+${formatOracleLibrary(input.oracleLibrary)}
 
-【活跃神谕窗口（最近4条，最新在最后）】
-${formatOracleWindow(activeOracleWindow)}
+【最近 ${CAUSAL_CONTEXT_LIMIT} 条因果叙述】
+${formatCausalChain(input.causalChain)}
 
-【drift_pressure 区间提示】
-当前 drift_pressure=${pressure}。${driftBandHint(pressure)}
+【近期事件摘要】
+${formatEventSummaries(input.recentEventSummaries)}
 
-【interpretation_drift 硬性约束】
-你必须输出 interpretation_drift，代表本轮误解强度。
-该值必须严格在 [${band.min}, ${band.max}] 之间（包含边界）。
-${mythicBlock}
-【叙事一致性锁】
-所有事件必须可追溯到活跃窗口神谕历史。禁止引入无关的新设定、新人物、新世界观元素。
+${mythicConstraintBlock(input.roundNumber, input.lastMythicRound)}
+
+${CAUSAL_RULES}
+
+【沉默轮补充】
+- causal_narrative 须体现「无新谕」如何被解读（等待、考验、遗弃、启示已足够等）。
+- relatedOracleIds 只引用槛位/库内真实 id；若无新谕，不要虚构 id。
 
 【输出要求】
-严格输出 JSON，不要额外文字。格式与正常轮一致：
-
-{
-  "events": [
-    {
-      "eventSummary": "第一条事件摘要（20-50字）",
-      "misinterpretationRationale": "为何在神谕脉络下显得合理（20-60字）",
-      "memoryTreeNodes": [
-        { "seedId": "silence", "nodeText": "沉默", "isExplanationBridge": false, "isSilenceMarker": true },
-        { "seedId": "活跃窗口神谕id", "nodeText": "...", "isExplanationBridge": false },
-        { "seedId": "...", "nodeText": "...", "isExplanationBridge": false },
-        { "seedId": "...", "nodeText": "...", "isExplanationBridge": false },
-        { "seedId": "bridge", "nodeText": "沉默被他们解读为【解读结果】", "isExplanationBridge": true }
-      ],
-      "isMythicEvent": false
-    },
-    { "...第二条事件，独立记忆树..." }
-  ],
-  "delta": { "维度名": "↑|↓|→" },
-  "interpretation_drift": 0.0-1.0,
-  "isMythicRelease": false
-}
-
-【沉默轮记忆树规则】
-- 每条事件恰好 5 个节点：1 个沉默标记（isSilenceMarker=true, seedId="silence"）+ 3 个活跃窗口神谕节点 + 1 个解释桥
-- 解释桥须体现沉默如何被解读为事件原因
-- 禁止使用"由于""导致""基于"等学术因果词`;
+严格输出 JSON，不要额外文字：
+${OUTPUT_SCHEMA}`;
 }

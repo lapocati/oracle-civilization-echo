@@ -1,7 +1,13 @@
 import type { OracleCategory, OracleSeed, SemanticOrigin } from '@shared/types';
+import {
+  addSeedToOracleLibrary,
+  createEmptyOracleLibraryState,
+  type OracleLibraryState,
+} from '@shared/engine';
 import type { OracleTemplate } from './oracleTemplates';
 
-const MAX_ACTIVE = 4;
+export type { OracleLibraryState };
+export { createEmptyOracleLibraryState };
 
 let seedCounter = 0;
 
@@ -28,6 +34,7 @@ export function buildOracleSeed(
     cognitive_operation: template.cognitive_operation,
     value_anchor: template.value_anchor,
     createdAt: Date.now(),
+    isInActiveSlot: true,
     isActive: true,
   };
 }
@@ -53,33 +60,32 @@ export function buildFreeformSeed(
     cognitive_operation: partial.cognitive_operation,
     value_anchor: partial.value_anchor,
     createdAt: Date.now(),
+    isInActiveSlot: true,
     isActive: true,
   };
 }
 
-/** FIFO: push new seed; if >4 active, drop oldest */
 export function pushOracleSeed(
-  window: OracleSeed[],
+  state: OracleLibraryState,
   newSeed: OracleSeed,
-): OracleSeed[] {
-  const active = window.filter((s) => s.isActive);
-  if (active.length < MAX_ACTIVE) {
-    return [...window, newSeed];
-  }
-  const oldestIdx = window.findIndex((s) => s.isActive);
-  if (oldestIdx === -1) return [...window, newSeed];
-  const updated = window.map((s, i) =>
-    i === oldestIdx ? { ...s, isActive: false } : s,
-  );
-  return [...updated, newSeed];
+): OracleLibraryState {
+  return addSeedToOracleLibrary(state, {
+    ...newSeed,
+    isInActiveSlot: true,
+    isActive: true,
+  });
 }
 
-export function getActiveWindow(window: OracleSeed[]): OracleSeed[] {
-  return window.filter((s) => s.isActive).slice(-MAX_ACTIVE);
+export function getActiveWindow(state: OracleLibraryState): OracleSeed[] {
+  return state.activeSlots;
+}
+
+export function getOracleLibrary(state: OracleLibraryState): OracleSeed[] {
+  return state.library;
 }
 
 export function excludeCategoriesFromWindow(
-  window: OracleSeed[],
+  state: OracleLibraryState,
 ): OracleCategory[] {
-  return [...new Set(getActiveWindow(window).map((s) => s.category))];
+  return [...new Set(state.activeSlots.map((s) => s.category))];
 }

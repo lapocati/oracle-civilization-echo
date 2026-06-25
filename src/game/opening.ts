@@ -16,7 +16,7 @@ export const OPENING_VILLAGER_SPEECHES: Pick<
     text: '我用泥土捏了一只鸟。它不会飞，但孩子们相信它会。',
   },
   {
-    perspective: '游商',
+    perspective: '商旅',
     text: '我从河谷那边来。那边的人不信天空，他们信河流。我们不一样，但谁更对呢？',
   },
 ];

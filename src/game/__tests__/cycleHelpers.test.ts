@@ -1,5 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { pickMythicEchoPerspective, shouldIncludeSceneGuide } from '../cycleHelpers';
+import { createInitialHiddenState } from '../hiddenState';
+import { createInitialWorldMaturity } from '@shared/engine/maturity';
+import {
+  buildWorldStateSnapshot,
+  pickMythicEchoPerspective,
+  shouldIncludeSceneGuide,
+} from '../cycleHelpers';
+
+describe('buildWorldStateSnapshot', () => {
+  it('includes v8.0 world portrait, maturity, oracle library, and causal chain', () => {
+    const snapshot = buildWorldStateSnapshot({
+      hiddenState: createInitialHiddenState(),
+      worldSnapshot: { id: 'ws-1', text: '荒原刚有人聚居', basedOnEventIds: [], round: 1 },
+      worldMaturity: {
+        overall: 30,
+        dimensions: createInitialWorldMaturity().dimensions,
+        stage: '成长',
+        round: 2,
+      },
+      eventHistory: [],
+      activeOracleWindow: [],
+      oracleLibrary: [],
+      fullOracleHistory: [],
+      fullChronicle: [],
+      causalChainEntries: [
+        {
+          id: 'cc-1',
+          chainText: '因神谕关于死亡，祭司开始回避死者。',
+          relatedOracleIds: ['s1'],
+          relatedEventIds: ['e1'],
+          createdAtRound: 1,
+        },
+      ],
+    });
+
+    expect(snapshot.worldSnapshot?.text).toBe('荒原刚有人聚居');
+    expect(snapshot.worldMaturity?.overall).toBe(30);
+    expect(snapshot.stage).toContain('成长');
+    expect(snapshot.causalChainEntries).toHaveLength(1);
+    expect(snapshot.tendencies).toHaveLength(8);
+    expect(snapshot.currentTitle).toBeNull();
+    expect(snapshot.traitDescriptions).toEqual([]);
+  });
+});
 
 describe('shouldIncludeSceneGuide', () => {
   it('forces guide after mythic release', () => {
@@ -22,10 +65,10 @@ describe('shouldIncludeSceneGuide', () => {
 
 describe('pickMythicEchoPerspective', () => {
   it('prefers a perspective not used in the main batch', () => {
-    const unlocked = ['农夫', '工匠', '游商'];
+    const unlocked = ['农夫', '工匠', '商旅'];
     const used = ['农夫', '工匠'];
     const picked = pickMythicEchoPerspective(unlocked, used);
-    expect(picked).toBe('游商');
+    expect(picked).toBe('商旅');
   });
 
   it('falls back to any unlocked perspective when all are used', () => {

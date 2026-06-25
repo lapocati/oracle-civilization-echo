@@ -1,13 +1,17 @@
 import type {
+  EvaluateStateRequest,
+  EvaluateStateResponse,
   GeneratedEvent,
   GenerateEventRequest,
   GenerateNarrativeRequest,
+  GenerateWorldSnapshotRequest,
   Layer2Response,
   Layer3Response,
   OracleSeed,
   RecommendCardsRequest,
   RecommendCardsResponse,
   VillagerSpeech,
+  WorldSnapshot,
 } from '@shared/types';
 import { pickRandomFallback } from '@shared/oracleFallbacks';
 
@@ -40,6 +44,18 @@ export async function generateEvent(
   return postJson<Layer2Response>('/api/cycle/generate-event', body);
 }
 
+export async function generateWorldSnapshot(
+  body: GenerateWorldSnapshotRequest,
+): Promise<WorldSnapshot> {
+  return postJson<WorldSnapshot>('/api/cycle/generate-world-snapshot', body);
+}
+
+export async function evaluateState(
+  body: EvaluateStateRequest,
+): Promise<EvaluateStateResponse> {
+  return postJson<EvaluateStateResponse>('/api/cycle/evaluate-state', body);
+}
+
 export async function generateNarrative(
   body: GenerateNarrativeRequest,
 ): Promise<Layer3Response> {
@@ -57,6 +73,7 @@ export async function fetchMythicEchoVillager(body: {
   events: [GeneratedEvent, GeneratedEvent];
   perspective: string;
   unlockedPerspectives: string[];
+  worldSnapshotText?: string;
 }): Promise<{ speech: VillagerSpeech }> {
   return postJson('/api/cycle/mythic-echo-villager', body);
 }

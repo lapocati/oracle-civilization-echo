@@ -1,87 +1,64 @@
-import { useState } from 'react';
-import type { MemoryTreeNode } from '@shared/types';
-import { useGame } from '../context/GameContext';
-import {
-  buildMemoryTreeRows,
-  canShowMemoryTree,
-} from '../game/memoryTree';
-import MemoryTreeTooltip from './MemoryTreeTooltip';
-import bgVillage from '@assets/backgrounds/bg-village.png';
-import './WorldPanel.css';
-
-function hideBrokenImage(event: React.SyntheticEvent<HTMLImageElement>) {
-  event.currentTarget.dataset.hidden = 'true';
-}
-
-interface EventLineRowProps {
-  summary: string;
-  nodes: MemoryTreeNode[];
-  isHovered: boolean;
-  onEnter: () => void;
-  onLeave: () => void;
-}
-
-function EventLineRow({
-  summary,
-  nodes,
-  isHovered,
-  onEnter,
-  onLeave,
-}: EventLineRowProps) {
-  const interactive = canShowMemoryTree(nodes);
-  const rows = buildMemoryTreeRows(summary, nodes);
-
-  return (
-    <div
-      className={`world-panel__event-row${
-        interactive ? ' world-panel__event-row--interactive' : ''
-      }`}
-      onMouseEnter={interactive ? onEnter : undefined}
-      onMouseLeave={interactive ? onLeave : undefined}
-    >
-      <p className="world-panel__event-line">{summary}</p>
-      {rows && (
-        <MemoryTreeTooltip rows={rows} visible={isHovered} />
-      )}
-    </div>
-  );
-}
-
-export default function WorldPanel() {
-  const { currentEvents, cyclePhase, eventsReady } = useGame();
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-
-  const showEvents =
-    cyclePhase === 'awaiting_oracle' ||
-    (cyclePhase === 'processing' && eventsReady);
-
-  return (
-    <section className="world-panel">
-      <div className="world-panel__bg">
-        <div className="world-panel__bg-placeholder" />
-        <img
-          src={bgVillage}
-          alt=""
-          className="world-panel__bg-img"
-          onError={hideBrokenImage}
-        />
-      </div>
-      {showEvents && currentEvents.length > 0 && (
-        <div className="world-panel__events">
-          {currentEvents.map((event, index) => (
-            <EventLineRow
-              key={event.id}
-              summary={event.summary}
-              nodes={event.memoryTreeNodes}
-              isHovered={hoveredIndex === index}
-              onEnter={() => setHoveredIndex(index)}
-              onLeave={() =>
-                setHoveredIndex((prev) => (prev === index ? null : prev))
-              }
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
+import { useEffect, useRef } from 'react';
+import { useGame } from '../context/GameContext';
+import bgVillage from '@assets/backgrounds/bg-village.png';
+import './WorldPanel.css';
+
+function hideBrokenImage(event: React.SyntheticEvent<HTMLImageElement>) {
+  event.currentTarget.dataset.hidden = 'true';
+}
+
+export default function WorldPanel() {
+  const { causalNarrativeHistory, currentEvents, cyclePhase, eventsReady } =
+    useGame();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const showContent =
+    cyclePhase === 'awaiting_oracle' ||
+    (cyclePhase === 'processing' && eventsReady);
+
+  const processingPlaceholders =
+    cyclePhase === 'processing' && eventsReady
+      ? currentEvents
+          .map((e) => e.causal_narrative ?? e.summary)
+          .filter(Boolean)
+      : [];
+
+  const lines =
+    causalNarrativeHistory.length > 0
+      ? causalNarrativeHistory
+      : processingPlaceholders;
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [lines.length, lines[lines.length - 1]]);
+
+  return (
+    <section className="world-panel">
+      <div className="world-panel__bg">
+        <div className="world-panel__bg-placeholder" />
+        <img
+          src={bgVillage}
+          alt=""
+          className="world-panel__bg-img"
+          onError={hideBrokenImage}
+        />
+      </div>
+      {showContent && lines.length > 0 && (
+        <div
+          ref={scrollRef}
+          className="world-panel__narrative border-subtle"
+          aria-live="polite"
+        >
+          {lines.map((text, index) => (
+            <p key={`causal-${index}`} className="world-panel__event-line font-chronicle">
+              {text}
+            </p>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+

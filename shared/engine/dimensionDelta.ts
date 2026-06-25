@@ -1,3 +1,4 @@
+/** @deprecated v8.0 — dimension deltas removed from Layer2 main loop */
 import type {
   DeltaDirection,
   HiddenState,

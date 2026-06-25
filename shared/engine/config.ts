@@ -1,8 +1,33 @@
 import type {
   CognitiveOperation,
+  OracleWeight,
   ValueAnchor,
 } from '../types.js';
 
+export const CAUSAL_CONTEXT_LIMIT = 10;
+
+/** Minimum rounds between mythic interpretation_drift releases */
+export const MYTHIC_MIN_ROUND_GAP = 4;
+
+export const ORACLE_SLOT_CAPACITY = 4;
+
+/** Positions 1–6 (newest-evicted first) in the oracle library */
+export const ORACLE_LIBRARY_WEIGHT_TIER_1_END = 6;
+export const ORACLE_LIBRARY_WEIGHT_TIER_1: OracleWeight = 0.5;
+export const ORACLE_LIBRARY_WEIGHT_TIER_2: OracleWeight = 0.2;
+export const ORACLE_SLOT_WEIGHT: OracleWeight = 1.0;
+
+export const MATURITY_STAGE_THRESHOLDS = {
+  萌芽: { min: 0, max: 25 },
+  成长: { min: 26, max: 50 },
+  繁荣: { min: 51, max: 75 },
+  神话: { min: 76, max: 100 },
+} as const;
+
+export const INITIAL_WORLD_SNAPSHOT_TEXT = '荒原刚有人聚居，人们开始耕作';
+export const INITIAL_WORLD_MATURITY_OVERALL = 5;
+
+/** @deprecated v8.0 — drift pressure removed from main loop */
 export const DIMENSION_DELTA_CONFIG = {
   base_step: 5,
   drift_modifiers: {
@@ -15,6 +40,7 @@ export const DIMENSION_DELTA_CONFIG = {
   dimension_range: [0, 100] as const,
 } as const;
 
+/** @deprecated v8.0 — drift pressure removed from main loop */
 export const DRIFT_PRESSURE_CONFIG = {
   low_threshold: 30,
   mid_threshold: 60,
@@ -70,6 +96,7 @@ export const VALUE_ANCHORS: readonly ValueAnchor[] = [
 export const INITIAL_DIMENSION_MIN = 40;
 export const INITIAL_DIMENSION_MAX = 60;
 
+/** @deprecated v8.0 — nine-stage civilization model removed */
 export const STAGE_LABELS = {
   seedling: '萌芽时代',
   自由: '流散时代',
@@ -82,8 +109,10 @@ export const STAGE_LABELS = {
   传统性: '祖训时代',
 } as const;
 
+/** @deprecated v8.0 */
 export type StageLabel = (typeof STAGE_LABELS)[keyof typeof STAGE_LABELS];
 
+/** @deprecated v8.0 — fixed five perspectives in v8.0 */
 export const STAGE_PERSPECTIVE_UNLOCKS: Record<StageLabel, readonly string[]> = {
   萌芽时代: ['农夫', '工匠', '游商'],
   神启时代: ['祭司', '信众'],
@@ -96,6 +125,7 @@ export const STAGE_PERSPECTIVE_UNLOCKS: Record<StageLabel, readonly string[]> = 
   祖训时代: ['说书人', '历法官'],
 };
 
+/** @deprecated v8.0 */
 export const DIVINE_TITLES = [
   '静默者',
   '怀疑之神',
@@ -109,4 +139,14 @@ export const DIVINE_TITLES = [
   '时间编织者',
 ] as const;
 
+/** @deprecated v8.0 */
 export type DivineTitleName = (typeof DIVINE_TITLES)[number];
+
+/** v8.0 fixed villager perspectives */
+export const FIXED_PERSPECTIVES = [
+  '农夫',
+  '工匠',
+  '祭司',
+  '商旅',
+  '长者',
+] as const;

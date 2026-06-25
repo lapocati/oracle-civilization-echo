@@ -69,8 +69,10 @@ router.post(
           {
             role: 'user',
             content: buildRecommendCard3Prompt(
-              body.traitDescriptions,
-              body.latestEventSummary,
+              body.worldSnapshotText ??
+                body.traitDescriptions?.join(' / ') ??
+                '',
+              body.latestCausalNarrative ?? body.latestEventSummary ?? '',
             ),
           },
         ],

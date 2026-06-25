@@ -1,12 +1,13 @@
-import type { GeneratedEvent, OracleSeed } from './types';
+/** @deprecated v8.0 — replaced by causal_narrative fallback in server validators */
+import type { MemoryTreeNode, OracleSeed } from './types';
 
 export function buildPlaceholderMemoryTree(
   activeWindow: OracleSeed[],
   eventSummary: string,
   isSilenceRound = false,
-): GeneratedEvent['memoryTreeNodes'] {
+): MemoryTreeNode[] {
   const seeds = activeWindow.slice(-3);
-  const nodes: GeneratedEvent['memoryTreeNodes'] = [];
+  const nodes: MemoryTreeNode[] = [];
 
   if (isSilenceRound) {
     nodes.push({

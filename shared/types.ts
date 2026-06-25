@@ -1,4 +1,4 @@
-/** PRD §六 + Phase 1 API extensions */
+/** PRD v8.0 + legacy API extensions (deprecated fields retained for migration) */
 
 export type OracleCategory =
   | '生死观'
@@ -35,6 +35,19 @@ export type HiddenStateKey = ValueAnchor | 'drift_pressure';
 
 export type DeltaDirection = '↑' | '↓' | '→';
 
+export type OracleWeight = 1.0 | 0.5 | 0.2;
+
+export type InterpretationDrift = 'low' | 'mid' | 'high' | 'mythic';
+
+export type MaturityStage = '萌芽' | '成长' | '繁荣' | '神话';
+
+export type MaturityDimension =
+  | '政治秩序'
+  | '经济生产'
+  | '文化信仰'
+  | '社会凝聚'
+  | '对外探索';
+
 export type TriggerReason =
   | '首轮开场'
   | '事件反应'
@@ -52,6 +65,10 @@ export interface HiddenState {
   好奇心: number;
   战争倾向: number;
   传统性: number;
+  /**
+   * @deprecated v8.0 — removed from main evaluation loop; retained for migration.
+   * Prefer evaluating hidden state via LLM after world snapshot.
+   */
   drift_pressure: number;
 }
 
@@ -65,9 +82,45 @@ export interface OracleSeed {
   cognitive_operation: CognitiveOperation;
   value_anchor: ValueAnchor;
   createdAt: number;
-  isActive: boolean;
+  /** Active slot weight 1.0; library entries use 0.5 / 0.2 */
+  weight?: OracleWeight;
+  /** True when seed occupies an active slot (capacity 4) */
+  isInActiveSlot?: boolean;
+  /** @deprecated v8.0 — use isInActiveSlot */
+  isActive?: boolean;
 }
 
+export interface CausalChainEntry {
+  id: string;
+  chainText: string;
+  relatedOracleIds: string[];
+  relatedEventIds: string[];
+  createdAtRound: number;
+}
+
+export interface WorldSnapshot {
+  id: string;
+  text: string;
+  basedOnEventIds: string[];
+  round: number;
+}
+
+export interface WorldMaturityDimensions {
+  政治秩序: number;
+  经济生产: number;
+  文化信仰: number;
+  社会凝聚: number;
+  对外探索: number;
+}
+
+export interface WorldMaturity {
+  overall: number;
+  dimensions: WorldMaturityDimensions;
+  stage: MaturityStage;
+  round: number;
+}
+
+/** @deprecated v8.0 — replaced by causal_narrative flow */
 export interface MemoryTreeNode {
   seedId: string;
   nodeText: string;
@@ -79,24 +132,42 @@ export interface MemoryTreeNode {
 export interface GeneratedEvent {
   eventSummary: string;
   misinterpretationRationale: string;
-  memoryTreeNodes: MemoryTreeNode[];
   isMythicEvent: boolean;
+  /** v8.0 causal story shown in WorldPanel (≤150 chars) */
+  causal_narrative: string;
+  /** v8.0 four-band misinterpretation intensity */
+  interpretation_drift: InterpretationDrift;
+  relatedOracleIds: string[];
+  /**
+   * @deprecated v8.0 — replaced by causal_narrative; retained for migration.
+   */
+  memoryTreeNodes?: MemoryTreeNode[];
 }
 
 export interface Layer2Response {
-  events: [GeneratedEvent, GeneratedEvent];
-  delta: Partial<Record<HiddenStateKey, DeltaDirection>>;
-  interpretation_drift: number;
-  isMythicRelease: boolean;
+  /** Default 1 event; up to 2 when oracle conflict is explicit */
+  events: GeneratedEvent[];
+  /** @deprecated v8.0 — hidden state deltas removed from Layer2 */
+  delta?: Partial<Record<HiddenStateKey, DeltaDirection>>;
+  /** @deprecated v8.0 — use events[].interpretation_drift */
+  interpretation_drift?: number;
+  /** @deprecated v8.0 — use events[].isMythicEvent */
+  isMythicRelease?: boolean;
 }
 
 export interface CivilizationEvent {
   id: string;
   summary: string;
   timestamp: number;
-  causalChain: string[];
-  memoryTreeNodes: MemoryTreeNode[];
   isMythicEvent: boolean;
+  /** v8.0 */
+  causal_narrative?: string;
+  interpretation_drift?: InterpretationDrift;
+  relatedOracleIds?: string[];
+  /** @deprecated v8.0 — use causal_narrative / misinterpretationRationale */
+  causalChain: string[];
+  /** @deprecated v8.0 — replaced by causal_narrative */
+  memoryTreeNodes: MemoryTreeNode[];
 }
 
 export interface VillagerSpeech {
@@ -114,6 +185,7 @@ export interface ChronicleEntry {
   timestamp: number;
 }
 
+/** @deprecated v8.0 — divine titles removed */
 export interface DivineTitle {
   title: string;
   awardedAt: number;
@@ -129,12 +201,20 @@ export interface WorldStatePanelSnapshot {
   fullOracleHistory: OracleSeed[];
   fullChronicle: ChronicleEntry[];
   unlockedPerspectives: string[];
+  /** v8.0 world portrait */
+  worldSnapshot?: WorldSnapshot | null;
+  /** v8.0 maturity gauge */
+  worldMaturity?: WorldMaturity;
+  hiddenState?: HiddenState;
+  oracleLibrary?: OracleSeed[];
+  causalChainEntries?: CausalChainEntry[];
 }
 
 export interface Layer3Response {
   villagerSpeeches: VillagerSpeech[];
   chronicle: ChronicleEntry;
   oracleSpeech: string;
+  /** @deprecated v8.0 — civilization traits removed */
   traitDescriptions: string[];
 }
 
@@ -167,11 +247,17 @@ export interface NormalizeRequest {
 }
 
 export interface GenerateEventRequest {
-  hiddenState: HiddenState;
+  /** @deprecated v8.0 — no longer drives event generation */
+  hiddenState?: HiddenState;
   activeOracleWindow: OracleSeed[];
   currentOracleSeed?: OracleSeed;
   roundNumber: number;
   isSilenceRound?: boolean;
+  oracleLibrary?: OracleSeed[];
+  causalChain?: CausalChainEntry[];
+  lastMythicRound?: number | null;
+  /** Recent civilization event summaries for continuity */
+  recentEventSummaries?: string[];
 }
 
 export interface Layer3Flags {
@@ -183,20 +269,31 @@ export interface Layer3Flags {
   consecutiveSilenceCount?: number;
   includeMythicEcho?: boolean;
   mythicEchoPerspective?: string;
+  maturityStageChanged?: boolean;
+  previousMaturityStage?: MaturityStage;
+  newMaturityStage?: MaturityStage;
+  /** @deprecated v8.0 */
   stageChanged?: boolean;
+  /** @deprecated v8.0 */
   previousStage?: string;
+  /** @deprecated v8.0 */
   newStage?: string;
+  /** @deprecated v8.0 */
   titleRationale?: string;
 }
 
 export interface GenerateNarrativeRequest {
   currentOracleSeed?: OracleSeed;
   events: [GeneratedEvent, GeneratedEvent];
-  hiddenState: HiddenState;
+  /** @deprecated v8.0 — no longer used for trait generation */
+  hiddenState?: HiddenState;
   roundNumber: number;
   unlockedPerspectives: string[];
   traitDescriptions?: string[];
   flags: Layer3Flags;
+  /** v8.0 */
+  worldSnapshotText?: string;
+  causalNarrative?: string;
 }
 
 export interface SilenceStatusVillagersRequest {
@@ -206,9 +303,37 @@ export interface SilenceStatusVillagersRequest {
 
 export interface RecommendCardsRequest {
   activeOracleWindow: OracleSeed[];
-  traitDescriptions: string[];
-  latestEventSummary: string;
+  /** @deprecated v8.0 — use worldSnapshotText */
+  traitDescriptions?: string[];
+  /** @deprecated v8.0 — use latestCausalNarrative */
+  latestEventSummary?: string;
   excludeCategories: OracleCategory[];
+  /** v8.0 */
+  worldSnapshotText?: string;
+  latestCausalNarrative?: string;
+}
+
+export interface GenerateWorldSnapshotRequest {
+  previousSnapshotText?: string | null;
+  activeOracleWindow: OracleSeed[];
+  events: GeneratedEvent[];
+  causalChain?: CausalChainEntry[];
+  roundNumber: number;
+  eventIds: string[];
+}
+
+export interface EvaluateStateRequest {
+  worldSnapshotText: string;
+  events: GeneratedEvent[];
+  previousHiddenState?: HiddenState;
+  previousMaturity?: WorldMaturity;
+  roundNumber: number;
+  isSilenceRound?: boolean;
+}
+
+export interface EvaluateStateResponse {
+  hiddenState: HiddenState;
+  worldMaturity: WorldMaturity;
 }
 
 export interface ApiErrorResponse {

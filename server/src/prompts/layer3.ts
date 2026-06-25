@@ -1,25 +1,29 @@
-import type { GeneratedEvent, HiddenState, OracleSeed } from '@shared/types.js';
-import { ALL_TRAIT_PHRASES } from '@shared/traitVocab.js';
+import type { GeneratedEvent, MaturityStage, OracleSeed } from '@shared/types.js';
+import { FIXED_PERSPECTIVES } from '@shared/engine/config.js';
+
+export { FIXED_PERSPECTIVES };
 
 function formatEvents(events: [GeneratedEvent, GeneratedEvent]): string {
-  return events
+  const unique =
+    events[0]!.eventSummary === events[1]!.eventSummary ? [events[0]!] : events;
+  return unique
     .map(
       (e, i) =>
-        `事件${i + 1}：${e.eventSummary}\n误解逻辑：${e.misinterpretationRationale}`,
+        `事件${i + 1}：${e.eventSummary}\ncausal_narrative：${e.causal_narrative}\n误解逻辑：${e.misinterpretationRationale}`,
     )
     .join('\n\n');
 }
 
 export function buildVillagerPrompt(
-  currentOracleSeed: OracleSeed,
+  worldSnapshotText: string,
   events: [GeneratedEvent, GeneratedEvent],
   perspectives: string[],
   villagerCount: number,
 ): string {
-  return `你是村民发言生成器。基于事件反应，生成 ${villagerCount} 条村民发言。
+  return `你是村民发言生成器。基于世界画像与本轮事件，生成 ${villagerCount} 条村民发言。
 
-【本轮神谕】
-"${currentOracleSeed.oracle_text}"
+【当前世界画像】
+${worldSnapshotText}
 
 【本轮事件】
 ${formatEvents(events)}
@@ -28,7 +32,7 @@ ${formatEvents(events)}
 ${perspectives.slice(0, villagerCount).join('、')}
 
 【叙事一致性锁】
-发言必须可追溯到：当前神谕 + eventSummary + misinterpretationRationale。禁止引入无关新设定。
+发言必须可追溯到：世界画像 + eventSummary + causal_narrative。禁止引入无关新设定。
 
 【约束】
 - 每条 ≤60 字（含标点）
@@ -68,43 +72,60 @@ ${formatEvents(events)}
 当前回合数：${roundNumber}（前缀将是"第${roundNumber}纪元，"）`;
 }
 
+export interface OracleSpeechOptions {
+  isMythicRelease: boolean;
+  includeSceneGuide: boolean;
+  maturityStageChanged?: boolean;
+  previousMaturityStage?: MaturityStage;
+  newMaturityStage?: MaturityStage;
+  /** @deprecated v8.0 — use maturityStageChanged */
+  stageChanged?: boolean;
+  /** @deprecated v8.0 */
+  previousStage?: string;
+  /** @deprecated v8.0 */
+  newStage?: string;
+}
+
 export function buildOracleSpeechPrompt(
   currentOracleSeed: OracleSeed,
   events: [GeneratedEvent, GeneratedEvent],
-  options: {
-    isMythicRelease: boolean;
-    includeSceneGuide: boolean;
-    stageChanged?: boolean;
-    previousStage?: string;
-    newStage?: string;
-    titleRationale?: string;
-  },
+  worldSnapshotText: string,
+  options: OracleSpeechOptions,
 ): string {
   const extras: string[] = [];
   if (options.isMythicRelease) {
-    extras.push('追加一句神话化转折点提示，如："见证者，有些事情已经无法回到过去了。"');
+    extras.push(
+      '追加一句神话化转折点提示，如："见证者，有些事情已经无法回到过去了。"',
+    );
   }
   if (options.includeSceneGuide) {
-    extras.push('附带一句场景化引导（≤1句），提到的群体必须是事件中已出现的，不暗示具体价值观方向。');
-  }
-  if (options.stageChanged && options.previousStage && options.newStage) {
     extras.push(
-      `文明阶段从「${options.previousStage}」进入「${options.newStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止「你应该…」类建议；可参考秩序型/自由型/沉默型见证者示例）。`,
+      '附带一句场景化引导（≤1句），提到的群体必须是事件中已出现的，不暗示具体价值观方向。',
     );
   }
-  if (options.titleRationale?.trim()) {
+  const stageChanged =
+    options.maturityStageChanged ??
+    (options.stageChanged &&
+      Boolean(options.previousStage) &&
+      Boolean(options.newStage));
+  const prevStage = options.previousMaturityStage ?? options.previousStage;
+  const nextStage = options.newMaturityStage ?? options.newStage;
+  if (stageChanged && prevStage && nextStage) {
     extras.push(
-      `追加一句神格称号情感注解（神谕者口吻，不评价玩家本人）：${options.titleRationale}`,
+      `世界成熟度阶段从「${prevStage}」进入「${nextStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止「你应该…」类建议）。`,
     );
   }
 
-  return `你是神谕者——最后一个永远记得见证者的信徒。撰写 STEP7 总结发言。
+  return `你是神谕者——最后一个永远记得见证者的信徒。撰写本轮总结发言。
 
 【硬约束】
-- 你是解释整合器，不是事件生成器。不创造新事件，只整合已有 eventSummary + misinterpretationRationale
+- 你是因果解释整合器，不是事件生成器。整合 causal_narrative + 世界画像，不创造新事件
 - 禁止直接评价玩家本人，只评价见证者的神格行为
 - 禁止给出建议或纠正见证者的选择
 - 末尾必须请求见证者降下下一条神谕
+
+【当前世界画像】
+${worldSnapshotText}
 
 【本轮神谕】
 "${currentOracleSeed.oracle_text}"
@@ -117,28 +138,6 @@ ${extras.length ? `【额外要求】\n${extras.join('\n')}` : ''}
 输出 JSON：
 {
   "speech": "神谕者总结发言（100-200字，文学化叙事，末尾请求下一条神谕）"
-}`;
-}
-
-export function buildTraitPrompt(hiddenState: HiddenState): string {
-  const vocabList = ALL_TRAIT_PHRASES.join(' / ');
-  return `你是文明气质描述生成器。从固定词汇库中选取 2-4 个短语描述当前文明气质。
-
-【当前隐藏状态（0-100）】
-自由:${hiddenState.自由} 秩序:${hiddenState.秩序} 信仰:${hiddenState.信仰} 生命价值:${hiddenState.生命价值}
-集体主义:${hiddenState.集体主义} 好奇心:${hiddenState.好奇心} 战争倾向:${hiddenState.战争倾向} 传统性:${hiddenState.传统性}
-
-【词汇库（必须严格从中选取，禁止自造）】
-${vocabList}
-
-【规则】
-- 根据倾向最高的 2-3 个维度选取
-- 2-4 个短语，名词短语或名词性形容词
-- 必须与库内条目完全匹配
-
-输出 JSON：
-{
-  "traitDescriptions": ["祭司权威", "口传史诗制度化"]
 }`;
 }
 
@@ -176,26 +175,32 @@ ${perspectives.slice(0, count).join('、')}
 }
 
 export function buildSilenceEventVillagerPrompt(
+  worldSnapshotText: string,
   events: [GeneratedEvent, GeneratedEvent],
   perspectives: string[],
+  villagerCount: number,
 ): string {
-  return `你是村民发言生成器。沉默轮：基于本轮事件生成 1 条村民反应发言。
+  const count = Math.min(villagerCount, perspectives.length);
+  return `你是村民发言生成器。沉默轮：基于世界画像与本轮事件生成 ${count} 条村民反应发言。
+
+【当前世界画像】
+${worldSnapshotText}
 
 【本轮事件】
 ${formatEvents(events)}
 
-【身份视角】
-${perspectives[0] ?? '农夫'}
+【必须使用的身份视角（不可重复）】
+${perspectives.slice(0, count).join('、')}
 
 【约束】
-- 1 条，≤60 字
-- 可追溯至 eventSummary
+- 每条 ≤60 字
+- 可追溯至 causal_narrative
 - 禁止元叙事
 
 输出 JSON：
 {
   "speeches": [
-    { "text": "...", "perspective": "${perspectives[0] ?? '农夫'}", "triggerReason": "事件反应" }
+    { "text": "...", "perspective": "农夫", "triggerReason": "事件反应" }
   ]
 }`;
 }
@@ -227,10 +232,14 @@ ${formatEvents(events)}
 }
 
 export function buildMythicEchoVillagerPrompt(
+  worldSnapshotText: string,
   events: [GeneratedEvent, GeneratedEvent],
   perspective: string,
 ): string {
   return `你是村民发言生成器。生成 1 条「神话化回声」村民发言——上一轮文明经历了神话化转折点，本轮额外追加此条。
+
+【当前世界画像】
+${worldSnapshotText}
 
 【本轮事件】
 ${formatEvents(events)}
@@ -241,7 +250,7 @@ ${perspective}
 【约束】
 - 1 条，≤60 字（含标点）
 - 讲述「转折点」带来的感受，语气与日常事件反应不同
-- 必须可追溯至 eventSummary，遵守叙事一致性锁
+- 必须可追溯至 causal_narrative，遵守叙事一致性锁
 - 禁止身份自称，禁止元叙事
 
 输出 JSON：
@@ -254,13 +263,9 @@ ${perspective}
 
 export function buildSilenceOracleSpeechPrompt(
   events: [GeneratedEvent, GeneratedEvent],
+  worldSnapshotText: string,
   consecutiveSilenceCount: number,
-  options?: {
-    stageChanged?: boolean;
-    previousStage?: string;
-    newStage?: string;
-    titleRationale?: string;
-  },
+  options?: OracleSpeechOptions,
 ): string {
   const toneGuide =
     consecutiveSilenceCount >= 5
@@ -270,18 +275,20 @@ export function buildSilenceOracleSpeechPrompt(
         : '语气：温和，提及沉默，不催促。';
 
   const extras: string[] = [];
-  if (options?.stageChanged && options.previousStage && options.newStage) {
+  const stageChanged =
+    options?.maturityStageChanged ??
+    (options?.stageChanged &&
+      Boolean(options?.previousStage) &&
+      Boolean(options?.newStage));
+  const prevStage = options?.previousMaturityStage ?? options?.previousStage;
+  const nextStage = options?.newMaturityStage ?? options?.newStage;
+  if (stageChanged && prevStage && nextStage) {
     extras.push(
-      `文明阶段从「${options.previousStage}」进入「${options.newStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止建议）。`,
-    );
-  }
-  if (options?.titleRationale?.trim()) {
-    extras.push(
-      `追加一句神格称号情感注解（神谕者口吻）：${options.titleRationale}`,
+      `世界成熟度阶段从「${prevStage}」进入「${nextStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止建议）。`,
     );
   }
 
-  return `你是神谕者。沉默轮 STEP7 总结发言。
+  return `你是神谕者。沉默轮总结发言。
 
 【硬约束】
 - 提及沉默，语气温和不催促
@@ -290,6 +297,9 @@ export function buildSilenceOracleSpeechPrompt(
 
 ${toneGuide}
 ${extras.length ? `\n【额外要求】\n${extras.join('\n')}` : ''}
+
+【当前世界画像】
+${worldSnapshotText}
 
 【本轮事件】
 ${formatEvents(events)}

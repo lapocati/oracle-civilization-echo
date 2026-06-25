@@ -1,22 +1,33 @@
 import { z } from 'zod';
 import type {
   GeneratedEvent,
+  HiddenState,
   HiddenStateKey,
+  InterpretationDrift,
   Layer2Response,
   Layer3Response,
+  MaturityStage,
   OracleCategory,
   OracleSeed,
   RecommendCard2,
   RecommendCard3,
   ValueAnchor,
+  WorldMaturity,
+  WorldSnapshot,
 } from '@shared/types.js';
-import { clampDriftToBand, getDriftBand } from '@shared/engine/driftBands.js';
-import { DRIFT_PRESSURE_CONFIG } from '@shared/engine/config.js';
+import {
+  INITIAL_WORLD_SNAPSHOT_TEXT,
+  MYTHIC_MIN_ROUND_GAP,
+  VALUE_ANCHORS,
+} from '@shared/engine/config.js';
+import { createInitialWorldMaturity, getMaturityStage } from '@shared/engine/maturity.js';
 import {
   ALL_TRAIT_PHRASES,
   getDefaultTraitsForDimensions,
 } from '@shared/traitVocab.js';
-import { buildPlaceholderMemoryTree } from '@shared/memoryTreeFallback.js';
+import {
+  driftBandToLegacyNumber,
+} from './narrativeValidation.js';
 
 const oracleCategorySchema = z.enum([
   '生死观',
@@ -70,6 +81,21 @@ export const layer1OutputSchema = z.object({
   value_anchor: valueAnchorSchema,
 });
 
+const interpretationDriftSchema = z.enum(['low', 'mid', 'high', 'mythic']);
+
+const layer2EventSchema = z.object({
+  eventSummary: z.string().min(1).max(30),
+  causal_narrative: z.string().min(1).max(150),
+  misinterpretationRationale: z.string().min(1),
+  interpretation_drift: interpretationDriftSchema,
+  relatedOracleIds: z.array(z.string()).min(1),
+  isMythicEvent: z.boolean(),
+});
+
+export const layer2OutputSchema = z.object({
+  events: z.array(layer2EventSchema).min(1).max(2),
+});
+
 const memoryTreeNodeSchema = z.object({
   seedId: z.string(),
   nodeText: z.string().min(1),
@@ -77,18 +103,12 @@ const memoryTreeNodeSchema = z.object({
   isSilenceMarker: z.boolean().optional(),
 });
 
-const generatedEventSchema = z.object({
+/** @deprecated v8.0 — legacy Layer2 shape for Layer3 migration */
+const legacyGeneratedEventSchema = z.object({
   eventSummary: z.string().min(1),
   misinterpretationRationale: z.string().min(1),
   memoryTreeNodes: z.array(memoryTreeNodeSchema).length(5),
   isMythicEvent: z.boolean(),
-});
-
-export const layer2OutputSchema = z.object({
-  events: z.tuple([generatedEventSchema, generatedEventSchema]),
-  delta: z.record(hiddenStateKeySchema, deltaDirectionSchema),
-  interpretation_drift: z.number(),
-  isMythicRelease: z.boolean(),
 });
 
 export const villagerOutputSchema = z.object({
@@ -130,8 +150,37 @@ export const oracleSpeechOutputSchema = z.object({
   speech: z.string().min(1),
 });
 
+/** @deprecated v8.0 */
 export const traitOutputSchema = z.object({
   traitDescriptions: z.array(z.string()).min(2).max(4),
+});
+
+const maturityDimensionSchema = z.object({
+  政治秩序: z.number().int().min(0).max(100),
+  经济生产: z.number().int().min(0).max(100),
+  文化信仰: z.number().int().min(0).max(100),
+  社会凝聚: z.number().int().min(0).max(100),
+  对外探索: z.number().int().min(0).max(100),
+});
+
+export const worldSnapshotOutputSchema = z.object({
+  text: z.string().min(1).max(200),
+});
+
+export const hiddenStateEvalOutputSchema = z.object({
+  自由: z.number().int().min(0).max(100),
+  秩序: z.number().int().min(0).max(100),
+  信仰: z.number().int().min(0).max(100),
+  生命价值: z.number().int().min(0).max(100),
+  集体主义: z.number().int().min(0).max(100),
+  好奇心: z.number().int().min(0).max(100),
+  战争倾向: z.number().int().min(0).max(100),
+  传统性: z.number().int().min(0).max(100),
+});
+
+export const worldMaturityEvalOutputSchema = z.object({
+  overall: z.number().int().min(0).max(100),
+  dimensions: maturityDimensionSchema,
 });
 
 export const recommendCard2Schema = z.object({
@@ -162,28 +211,61 @@ export function parseLayer1Output(raw: unknown) {
   };
 }
 
-export function parseLayer2Output(
-  raw: unknown,
-  driftPressure = 0,
-): Layer2Response {
-  const parsed = layer2OutputSchema.parse(raw);
-  const band = getDriftBand(driftPressure);
-  const rawDrift = clamp01(parsed.interpretation_drift);
-  const clampedDrift = clampDriftToBand(rawDrift, driftPressure);
+export interface ParseLayer2Context {
+  roundNumber: number;
+  lastMythicRound: number | null;
+}
 
-  if (clampedDrift !== rawDrift) {
+function canUseMythic(roundNumber: number, lastMythicRound: number | null): boolean {
+  if (lastMythicRound == null) return true;
+  return roundNumber - lastMythicRound >= MYTHIC_MIN_ROUND_GAP;
+}
+
+function normalizeLayer2Event(
+  event: z.infer<typeof layer2EventSchema>,
+  context: ParseLayer2Context,
+): GeneratedEvent {
+  let drift: InterpretationDrift = event.interpretation_drift;
+  let isMythic = event.isMythicEvent;
+
+  if (drift === 'mythic' && !canUseMythic(context.roundNumber, context.lastMythicRound)) {
     console.warn(
-      `[Layer2] interpretation_drift ${rawDrift} clamped to [${band.min}, ${band.max}] → ${clampedDrift}`,
+      `[Layer2] mythic downgraded to high (round ${context.roundNumber}, last mythic ${context.lastMythicRound})`,
     );
+    drift = 'high';
+    isMythic = false;
   }
 
-  const isMythicRelease =
-    driftPressure >= DRIFT_PRESSURE_CONFIG.high_threshold ||
-    parsed.isMythicRelease;
+  if (drift === 'mythic') {
+    isMythic = true;
+  } else {
+    isMythic = false;
+  }
 
   return {
-    ...parsed,
-    interpretation_drift: clampedDrift,
+    eventSummary: event.eventSummary,
+    causal_narrative: event.causal_narrative,
+    misinterpretationRationale: event.misinterpretationRationale,
+    interpretation_drift: drift,
+    relatedOracleIds: event.relatedOracleIds,
+    isMythicEvent: isMythic,
+    memoryTreeNodes: [],
+  };
+}
+
+export function parseLayer2Output(
+  raw: unknown,
+  context: ParseLayer2Context,
+): Layer2Response {
+  const parsed = layer2OutputSchema.parse(raw);
+  const events = parsed.events.map((e) => normalizeLayer2Event(e, context));
+  const primaryDrift = events[0]!.interpretation_drift;
+  const isMythicRelease = events.some((e) => e.interpretation_drift === 'mythic');
+
+  return {
+    events,
+    delta: {},
+    interpretation_drift: driftBandToLegacyNumber(primaryDrift),
     isMythicRelease,
   };
 }
@@ -239,41 +321,30 @@ export function inferCategoryFromText(text: string): OracleCategory {
   return '秩序观';
 }
 
-export { buildPlaceholderMemoryTree };
+export { legacyGeneratedEventSchema as generatedEventSchema };
 
 export function buildPlaceholderLayer2Silence(
   activeWindow: OracleSeed[],
-  driftPressure: number,
+  roundNumber: number,
 ): Layer2Response {
-  const e1Summary = '人们开始回头翻找旧的神谕，试图从中读出新的意思。';
-  const e2Summary = '祭司阶层在古卷中寻找沉默年代的解释。';
-  const isMythic = driftPressure >= DRIFT_PRESSURE_CONFIG.high_threshold;
+  const anchor = activeWindow[activeWindow.length - 1];
+  const relatedIds = anchor ? [anchor.id] : [];
+  const causal =
+    '他们先等了一季新谕，天空却始终沉默。继而有人宣称，神已把答案写在旧卷里，于是全村开始翻找古谕，越读越确信沉默即是许可。';
+  const event: GeneratedEvent = {
+    eventSummary: '沉默被当作启示，古谕遭集体重读。',
+    causal_narrative: causal,
+    misinterpretationRationale: '无新谕时，文明对既有神谕过度发酵。',
+    interpretation_drift: 'mid',
+    relatedOracleIds: relatedIds,
+    isMythicEvent: false,
+    memoryTreeNodes: [],
+  };
   return {
-    events: [
-      {
-        eventSummary: e1Summary,
-        misinterpretationRationale: '没有新谕时，文明对既有神谕过度发酵。',
-        memoryTreeNodes: buildPlaceholderMemoryTree(
-          activeWindow,
-          e1Summary,
-          true,
-        ),
-        isMythicEvent: isMythic,
-      },
-      {
-        eventSummary: e2Summary,
-        misinterpretationRationale: '沉默被解读为回到最初教诲的信号。',
-        memoryTreeNodes: buildPlaceholderMemoryTree(
-          activeWindow,
-          e2Summary,
-          true,
-        ),
-        isMythicEvent: isMythic,
-      },
-    ],
+    events: [event],
     delta: {},
-    interpretation_drift: isMythic ? 0.95 : 0.35,
-    isMythicRelease: isMythic,
+    interpretation_drift: driftBandToLegacyNumber('mid'),
+    isMythicRelease: false,
   };
 }
 
@@ -281,36 +352,89 @@ export function buildPlaceholderLayer2(
   activeWindow: OracleSeed[],
   currentSeed: OracleSeed,
 ): Layer2Response {
-  const e1Summary = `人们开始以新的方式理解「${currentSeed.oracle_text}」。`;
-  const e2Summary = `关于「${currentSeed.oracle_text}」的议论在村落间蔓延。`;
+  const causal = `他们先听见那句关于${currentSeed.value_anchor}的新谕，便把它当作日常律令。继而邻里各自补全未尽之意，于是村落里生出新的礼俗与争执。`;
+  const event: GeneratedEvent = {
+    eventSummary: `新谕被字面奉行，礼俗随之改写。`,
+    causal_narrative: causal.slice(0, 150),
+    misinterpretationRationale: '神谕被字面理解并付诸日常实践。',
+    interpretation_drift: 'low',
+    relatedOracleIds: [currentSeed.id],
+    isMythicEvent: false,
+    memoryTreeNodes: [],
+  };
   return {
-    events: [
-      {
-        eventSummary: e1Summary,
-        misinterpretationRationale: '神谕被字面理解并付诸日常实践。',
-        memoryTreeNodes: buildPlaceholderMemoryTree(activeWindow, e1Summary),
-        isMythicEvent: false,
-      },
-      {
-        eventSummary: e2Summary,
-        misinterpretationRationale: '不同群体对同一神谕产生了分歧性解读。',
-        memoryTreeNodes: buildPlaceholderMemoryTree(activeWindow, e2Summary),
-        isMythicEvent: false,
-      },
-    ],
-    delta: { [currentSeed.value_anchor]: '↑' as const },
-    interpretation_drift: 0.35,
+    events: [event],
+    delta: {},
+    interpretation_drift: driftBandToLegacyNumber('low'),
     isMythicRelease: false,
   };
+}
+
+export function parseHiddenStateEval(
+  raw: unknown,
+  previous?: HiddenState,
+): HiddenState {
+  const parsed = hiddenStateEvalOutputSchema.parse(raw);
+  return {
+    ...parsed,
+    drift_pressure: previous?.drift_pressure ?? 0,
+  };
+}
+
+export function parseWorldMaturityEval(
+  raw: unknown,
+  roundNumber: number,
+): WorldMaturity {
+  const parsed = worldMaturityEvalOutputSchema.parse(raw);
+  return {
+    overall: parsed.overall,
+    dimensions: parsed.dimensions,
+    stage: getMaturityStage(parsed.overall) as MaturityStage,
+    round: roundNumber,
+  };
+}
+
+export function buildPlaceholderWorldSnapshot(
+  previousSnapshotText: string | null | undefined,
+  events: GeneratedEvent[],
+  roundNumber: number,
+  eventIds: string[],
+): WorldSnapshot {
+  const base = previousSnapshotText?.trim() || INITIAL_WORLD_SNAPSHOT_TEXT;
+  const delta = events[0]?.causal_narrative?.slice(0, 40) ?? '村落悄然变化';
+  const text = `${base}。${delta}`.slice(0, 200);
+  return {
+    id: `ws-fallback-${Date.now()}`,
+    text,
+    basedOnEventIds: eventIds,
+    round: roundNumber,
+  };
+}
+
+export function buildPlaceholderEvaluateState(
+  previousHiddenState: HiddenState | undefined,
+  previousMaturity: WorldMaturity | undefined,
+  roundNumber: number,
+): { hiddenState: HiddenState; worldMaturity: WorldMaturity } {
+  const hiddenState: HiddenState = previousHiddenState
+    ? { ...previousHiddenState }
+    : ({
+        ...Object.fromEntries(VALUE_ANCHORS.map((d) => [d, 50])),
+        drift_pressure: 0,
+      } as HiddenState);
+  const worldMaturity =
+    previousMaturity ?? createInitialWorldMaturity(roundNumber);
+  return { hiddenState, worldMaturity };
 }
 
 export function buildPlaceholderLayer3(
   roundNumber: number,
   perspectives: string[],
+  villagerCount = 2,
 ): Pick<Layer3Response, 'villagerSpeeches' | 'chronicle' | 'oracleSpeech' | 'traitDescriptions'> {
   const now = Date.now();
   return {
-    villagerSpeeches: perspectives.slice(0, 1).map((p, i) => ({
+    villagerSpeeches: perspectives.slice(0, villagerCount).map((p, i) => ({
       id: `v-fallback-${now}-${i}`,
       text: '变化来得比预想更快，我还不知道这意味着什么。',
       perspective: p,
@@ -325,7 +449,7 @@ export function buildPlaceholderLayer3(
     },
     oracleSpeech:
       '见证者，他们记住了你的话。只是忘记了你的本意。请降下下一条神谕。',
-    traitDescriptions: getDefaultTraitsForDimensions(['秩序', '传统性', '信仰'], 3),
+    traitDescriptions: [],
   };
 }
 
@@ -346,9 +470,12 @@ export function buildPlaceholderLayer3Silence(
       : '他们等了你一整年。没有等到新的神谕，于是他们开始回头翻找旧的神谕——试图从中读出新的意思。见证者，你只是在观察，还是尚未决定？';
 
   return {
-    villagerSpeeches: perspectives.slice(0, 1).map((p, i) => ({
+    villagerSpeeches: perspectives.slice(0, 2).map((p, i) => ({
       id: `v-silence-fallback-${now}-${i}`,
-      text: '天空安静了很久。老人们说，这是好事。',
+      text:
+        i === 0
+          ? '天空安静了很久。老人们说，这是好事。'
+          : '神沉默了。有些人开始怀疑，有些人却更加虔诚。',
       perspective: p,
       triggeredAt: now,
       triggerReason: '事件反应' as const,
@@ -360,14 +487,18 @@ export function buildPlaceholderLayer3Silence(
       timestamp: now,
     },
     oracleSpeech,
-    traitDescriptions: getDefaultTraitsForDimensions(['传统性', '信仰', '秩序'], 3),
+    traitDescriptions: [],
   };
 }
 
 export const generateEventRequestSchema = z
   .object({
-    hiddenState: z.record(z.number()),
+    hiddenState: z.record(z.number()).optional(),
     activeOracleWindow: z.array(z.any()).max(4),
+    oracleLibrary: z.array(z.any()).optional(),
+    causalChain: z.array(z.any()).optional(),
+    lastMythicRound: z.number().int().min(1).nullable().optional(),
+    recentEventSummaries: z.array(z.string()).optional(),
     currentOracleSeed: z.any().optional(),
     roundNumber: z.number().int().min(1),
     isSilenceRound: z.boolean().optional(),
@@ -377,13 +508,33 @@ export const generateEventRequestSchema = z
     { message: 'currentOracleSeed required when not silence round' },
   );
 
+export const generateWorldSnapshotRequestSchema = z.object({
+  previousSnapshotText: z.string().nullable().optional(),
+  activeOracleWindow: z.array(z.any()).max(4),
+  events: z.array(z.any()).min(1).max(2),
+  causalChain: z.array(z.any()).optional(),
+  roundNumber: z.number().int().min(1),
+  eventIds: z.array(z.string()).min(1),
+});
+
+export const evaluateStateRequestSchema = z.object({
+  worldSnapshotText: z.string().min(1),
+  events: z.array(z.any()).min(1).max(2),
+  previousHiddenState: z.record(z.number()).optional(),
+  previousMaturity: z.any().optional(),
+  roundNumber: z.number().int().min(1),
+  isSilenceRound: z.boolean().optional(),
+});
+
 export const generateNarrativeRequestSchema = z.object({
   currentOracleSeed: z.any().optional(),
   events: z.tuple([z.any(), z.any()]),
-  hiddenState: z.record(z.number()),
+  hiddenState: z.record(z.number()).optional(),
   roundNumber: z.number().int().min(1),
   unlockedPerspectives: z.array(z.string()),
   traitDescriptions: z.array(z.string()).optional(),
+  worldSnapshotText: z.string().optional(),
+  causalNarrative: z.string().optional(),
   flags: z.object({
     villagerCount: z.number().int().min(1).max(3),
     perspectives: z.array(z.string()).min(1),
@@ -393,6 +544,11 @@ export const generateNarrativeRequestSchema = z.object({
     consecutiveSilenceCount: z.number().int().min(0).optional(),
     includeMythicEcho: z.boolean().optional(),
     mythicEchoPerspective: z.string().optional(),
+    maturityStageChanged: z.boolean().optional(),
+    previousMaturityStage: z
+      .enum(['萌芽', '成长', '繁荣', '神话'])
+      .optional(),
+    newMaturityStage: z.enum(['萌芽', '成长', '繁荣', '神话']).optional(),
     stageChanged: z.boolean().optional(),
     previousStage: z.string().optional(),
     newStage: z.string().optional(),
@@ -411,11 +567,23 @@ export const mythicEchoVillagerRequestSchema = z.object({
   unlockedPerspectives: z.array(z.string()).min(1),
 });
 
-export const recommendCardsRequestSchema = z.object({
-  activeOracleWindow: z.array(z.any()).max(4),
-  traitDescriptions: z.array(z.string()),
-  latestEventSummary: z.string().min(1),
-  excludeCategories: z.array(oracleCategorySchema),
-});
+export const recommendCardsRequestSchema = z
+  .object({
+    activeOracleWindow: z.array(z.any()).max(4),
+    traitDescriptions: z.array(z.string()).optional(),
+    latestEventSummary: z.string().optional(),
+    worldSnapshotText: z.string().optional(),
+    latestCausalNarrative: z.string().optional(),
+    excludeCategories: z.array(oracleCategorySchema),
+  })
+  .refine(
+    (data) =>
+      (data.worldSnapshotText != null && data.latestCausalNarrative != null) ||
+      (data.traitDescriptions != null && data.latestEventSummary != null),
+    {
+      message:
+        'worldSnapshotText + latestCausalNarrative required (or legacy traitDescriptions + latestEventSummary)',
+    },
+  );
 
 export type { HiddenStateKey };

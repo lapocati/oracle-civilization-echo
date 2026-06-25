@@ -27,7 +27,10 @@ export {
   buildFreeformSeed,
   pushOracleSeed,
   getActiveWindow,
+  getOracleLibrary,
   excludeCategoriesFromWindow,
+  createEmptyOracleLibraryState,
+  type OracleLibraryState,
 } from './slots';
 export { computeDivineTitle } from './title';
 export {
@@ -50,6 +53,8 @@ export type { OracleTemplate } from './oracleTemplates';
 export {
   normalizeOracle,
   generateEvent,
+  generateWorldSnapshot,
+  evaluateState,
   generateNarrative,
   fetchSilenceStatusVillagers,
   fetchMythicEchoVillager,
@@ -62,10 +67,13 @@ export {
   pickPerspectivesForRound,
   pickMythicEchoPerspective,
   generatedEventsToCivilization,
+  buildCausalChainEntries,
   buildWorldStateSnapshot,
-  resolveValueAnchorForLayer2,
   villagerSpeechesToAppearance,
-  isMythicPressure,
+  padEventsForLayer3,
+  isMythicRound,
+  maxInterpretationDrift,
+  getFixedPerspectives,
 } from './cycleHelpers';
 export {
   buildInitialCandidates,

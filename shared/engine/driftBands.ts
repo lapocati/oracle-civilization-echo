@@ -1,3 +1,4 @@
+/** @deprecated v8.0 — numeric drift bands replaced by InterpretationDrift enum */
 import { DIMENSION_DELTA_CONFIG, DRIFT_PRESSURE_CONFIG } from './config.js';
 
 export interface DriftBand {

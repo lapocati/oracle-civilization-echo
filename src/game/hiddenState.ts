@@ -80,16 +80,17 @@ export function processLayer2Result(input: ProcessLayer2Input): HiddenState {
   };
 
   const delta = layer2.delta as Partial<Record<HiddenStateKey, '↑' | '↓' | '→'>>;
+  const drift = layer2.interpretation_drift ?? 0.35;
   const afterDelta = applyLayer2Delta(
     withPressure,
     delta,
-    layer2.interpretation_drift,
+    drift,
     valueAnchor,
   );
 
   return applyMythicRelease(
     afterDelta,
-    layer2.interpretation_drift,
-    layer2.isMythicRelease,
+    drift,
+    layer2.isMythicRelease ?? false,
   );
 }

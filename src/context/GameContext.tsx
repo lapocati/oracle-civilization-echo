@@ -9,57 +9,61 @@ import {
   type ReactNode,
 } from 'react';
 import type {
+  CausalChainEntry,
   ChronicleEntry,
   CivilizationEvent,
-  DivineTitle,
   GeneratedEvent,
   HiddenState,
-  MemoryTreeNode,
+  Layer2Response,
   OracleSeed,
+  WorldMaturity,
+  WorldSnapshot,
   WorldStatePanelSnapshot,
 } from '@shared/types';
-import { getDefaultTraitsForDimensions } from '@shared/traitVocab';
-import { buildPlaceholderMemoryTree } from '@shared/memoryTreeFallback';
+import {
+  INITIAL_WORLD_SNAPSHOT_TEXT,
+  createInitialWorldMaturity,
+} from '@shared/engine/maturity';
 import {
   OPENING_ORACLE_SPEECH,
-  applySilencePressure,
   buildInitialCandidates,
   buildNextCandidates,
   buildOpeningVillagerSpeeches,
   buildOracleSeed,
   buildWorldStateSnapshot,
-  computePreRoundPressure,
+  buildCausalChainEntries,
   computeVillagerCount,
-  computeDivineTitle,
+  createEmptyOracleLibraryState,
   createInitialHiddenState,
-  createInitialStageState,
-  evaluateStageTransition,
+  evaluateState,
   fetchMythicEchoVillager,
   fetchSilenceStatusVillagers,
   generateEvent,
   generateNarrative,
+  generateWorldSnapshot,
   generatedEventsToCivilization,
   getActiveWindow,
+  getFixedPerspectives,
   getInitialPerspectives,
+  getOracleLibrary,
+  isMythicRound,
   isSilenceChoice,
   nextConsecutiveSilenceCount,
   normalizeOracle,
   ORACLE_TEMPLATE_MAP,
+  padEventsForLayer3,
   pickOracleFallbackSpeech,
   pickMythicEchoPerspective,
   pickPerspectivesForRound,
-  processLayer2Result,
   pushOracleSeed,
   resetSeedCounter,
-  resolveValueAnchorForLayer2,
   shouldIncludeSceneGuide,
   SILENCE_PLAYER_LABEL,
-  unlockPerspectivesForStage,
   villagerSpeechesToAppearance,
   type CandidateCard,
+  type OracleLibraryState,
   type OracleVisualState,
   type PlayerChoice,
-  type StageState,
 } from '../game';
 
 export type AppScreen = 'title' | 'game';
@@ -83,9 +87,7 @@ const PROCESSING_MESSAGES = [
   '神谕者在倾听时间的回声…',
 ] as const;
 
-function fallbackTraits(): string[] {
-  return getDefaultTraitsForDimensions(['秩序', '传统性', '信仰'], 3);
-}
+const FIXED_PERSPECTIVES = getFixedPerspectives();
 
 let chatIdCounter = 0;
 
@@ -97,6 +99,36 @@ function nextChatId(): string {
 function pickProcessingMessage(): string {
   const idx = Math.floor(Math.random() * PROCESSING_MESSAGES.length);
   return PROCESSING_MESSAGES[idx] ?? PROCESSING_MESSAGES[0];
+}
+
+function buildLayer2Fallback(
+  activeWindow: OracleSeed[],
+  options?: { currentSeed?: OracleSeed; isSilence?: boolean },
+): Layer2Response {
+  const oracleIds = activeWindow.map((s) => s.id);
+  const isSilence = options?.isSilence === true;
+  const relatedText = options?.currentSeed?.oracle_text ?? '旧谕';
+  const summary = isSilence
+    ? '人们开始回头翻找旧的神谕。'
+    : `人们开始以新的方式理解「${relatedText}」。`;
+  const narrative = isSilence
+    ? '天空沉默太久，村中的人便从记忆里翻出旧日神谕，各自选出一句来安慰自己。'
+    : `新降下的神谕落入他们耳中，他们先照着字面去做，继而彼此争执，于是村落里生出了新的规矩。`;
+
+  return {
+    events: [
+      {
+        eventSummary: summary,
+        misinterpretationRationale: isSilence
+          ? '沉默中被过度解读。'
+          : '神谕被字面理解。',
+        isMythicEvent: false,
+        causal_narrative: narrative,
+        interpretation_drift: 'mid',
+        relatedOracleIds: oracleIds.slice(0, Math.max(1, oracleIds.length)),
+      },
+    ],
+  };
 }
 
 export type StatusPanelView = WorldStatePanelSnapshot & {
@@ -118,7 +150,7 @@ export interface GameContextValue {
   currentChronicleText: string;
   chatLog: ChatMessage[];
   currentEvents: CivilizationEvent[];
-  memoryTreesByEventId: Record<string, MemoryTreeNode[]>;
+  causalNarrativeHistory: string[];
   latestOracleSpeech: string;
   currentVillagers: ReturnType<typeof villagerSpeechesToAppearance>;
   candidateCards: CandidateCard[];
@@ -144,15 +176,22 @@ export interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 function emptyStatusSnapshot(): StatusPanelView {
+  const maturity = createInitialWorldMaturity(0);
+  const hidden = createInitialHiddenState();
   return {
-    stage: '萌芽时代',
+    stage: `${maturity.overall}% · ${maturity.stage}`,
     traitDescriptions: [],
     currentTitle: null,
     recentEvents: [],
     activeOracleWindow: [],
     fullOracleHistory: [],
     fullChronicle: [],
-    unlockedPerspectives: [],
+    unlockedPerspectives: getInitialPerspectives(),
+    worldSnapshot: null,
+    worldMaturity: maturity,
+    hiddenState: hidden,
+    oracleLibrary: [],
+    causalChainEntries: [],
     tendencies: [],
   };
 }
@@ -170,19 +209,22 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [hiddenState, setHiddenState] = useState<HiddenState>(() =>
     createInitialHiddenState(),
   );
-  const [stageState, setStageState] = useState<StageState>(() =>
-    createInitialStageState(),
+  const [oracleLibState, setOracleLibState] = useState<OracleLibraryState>(() =>
+    createEmptyOracleLibraryState(),
   );
-  const [unlockedPerspectives, setUnlockedPerspectives] = useState<string[]>(
-    () => getInitialPerspectives(),
+  const [worldSnapshot, setWorldSnapshot] = useState<WorldSnapshot | null>(null);
+  const [worldMaturity, setWorldMaturity] = useState<WorldMaturity>(() =>
+    createInitialWorldMaturity(0),
   );
-  const [oracleWindow, setOracleWindow] = useState<OracleSeed[]>([]);
+  const [causalChainEntries, setCausalChainEntries] = useState<
+    CausalChainEntry[]
+  >([]);
+  const [causalNarrativeHistory, setCausalNarrativeHistory] = useState<
+    string[]
+  >([]);
+  const [lastMythicRound, setLastMythicRound] = useState<number | null>(null);
   const [fullOracleHistory, setFullOracleHistory] = useState<OracleSeed[]>([]);
-  const [currentTitle, setCurrentTitle] = useState<DivineTitle | null>(null);
   const [eventHistory, setEventHistory] = useState<CivilizationEvent[]>([]);
-  const [memoryTreesByEventId, setMemoryTreesByEventId] = useState<
-    Record<string, MemoryTreeNode[]>
-  >({});
   const [chronicleEntries, setChronicleEntries] = useState<ChronicleEntry[]>(
     [],
   );
@@ -196,7 +238,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [candidateCards, setCandidateCards] = useState<CandidateCard[]>(() =>
     buildInitialCandidates(),
   );
-  const [traitDescriptions, setTraitDescriptions] = useState<string[]>([]);
   const [statusSnapshot, setStatusSnapshot] = useState<StatusPanelView>(
     emptyStatusSnapshot,
   );
@@ -240,13 +281,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setStatusPanelOpen(false);
     setRestartConfirmOpen(false);
     setHiddenState(createInitialHiddenState());
-    setStageState(createInitialStageState());
-    setUnlockedPerspectives(getInitialPerspectives());
-    setOracleWindow([]);
+    setOracleLibState(createEmptyOracleLibraryState());
+    setWorldSnapshot(null);
+    setWorldMaturity(createInitialWorldMaturity(0));
+    setCausalChainEntries([]);
+    setCausalNarrativeHistory([]);
+    setLastMythicRound(null);
     setFullOracleHistory([]);
-    setCurrentTitle(null);
     setEventHistory([]);
-    setMemoryTreesByEventId({});
     setChronicleEntries([]);
     setCurrentChronicleText('');
     setChatLog([]);
@@ -254,7 +296,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setLatestOracleSpeech('');
     setCurrentVillagers([]);
     setCandidateCards(buildInitialCandidates());
-    setTraitDescriptions([]);
     setStatusSnapshot(emptyStatusSnapshot());
     setSelectedChoice(null);
     setFreeTextInput('');
@@ -264,14 +305,63 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setHadMythicLastRound(false);
   }, []);
 
+  const syncStatusSnapshot = useCallback(
+    (input: {
+      hidden: HiddenState;
+      snapshot: WorldSnapshot | null;
+      maturity: WorldMaturity;
+      history: CivilizationEvent[];
+      libState: OracleLibraryState;
+      oracleHist: OracleSeed[];
+      chronicle: ChronicleEntry[];
+      chain: CausalChainEntry[];
+    }) => {
+      const snap = buildWorldStateSnapshot({
+        hiddenState: input.hidden,
+        worldSnapshot: input.snapshot,
+        worldMaturity: input.maturity,
+        eventHistory: input.history,
+        activeOracleWindow: getActiveWindow(input.libState),
+        oracleLibrary: getOracleLibrary(input.libState),
+        fullOracleHistory: input.oracleHist,
+        fullChronicle: input.chronicle,
+        causalChainEntries: input.chain,
+      });
+      setStatusSnapshot({ ...snap, tendencies: snap.tendencies });
+    },
+    [],
+  );
+
   const runOpening = useCallback(() => {
     const villagers = buildOpeningVillagerSpeeches();
+    const maturity = createInitialWorldMaturity(0);
+    const hidden = createInitialHiddenState();
+    const openingSnapshot: WorldSnapshot = {
+      id: 'ws-opening',
+      text: INITIAL_WORLD_SNAPSHOT_TEXT,
+      basedOnEventIds: [],
+      round: 0,
+    };
+
     setCurrentVillagers(villagerSpeechesToAppearance(villagers, 0));
     setLatestOracleSpeech(OPENING_ORACLE_SPEECH);
     setOracleVisualState('speaking');
+    setWorldSnapshot(openingSnapshot);
+    setWorldMaturity(maturity);
+    setHiddenState(hidden);
     appendChat('oracle', OPENING_ORACLE_SPEECH, 0);
+    syncStatusSnapshot({
+      hidden,
+      snapshot: openingSnapshot,
+      maturity,
+      history: [],
+      libState: createEmptyOracleLibraryState(),
+      oracleHist: [],
+      chronicle: [],
+      chain: [],
+    });
     setCyclePhase('awaiting_oracle');
-  }, [appendChat]);
+  }, [appendChat, syncStatusSnapshot]);
 
   const startGame = useCallback(() => {
     resetAll();
@@ -316,20 +406,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const finishRound = useCallback(
     async (input: {
       nextRound: number;
-      latestEventSummary: string;
+      latestCausalNarrative: string;
       mythicRelease: boolean;
       wasSilence: boolean;
-      traits: string[];
-      layer2Events?: [GeneratedEvent, GeneratedEvent];
-      unlockedPerspectives: string[];
+      layer2Events: GeneratedEvent[];
+      libState: OracleLibraryState;
+      snapshotText: string;
     }) => {
-      const activeWindow = getActiveWindow(oracleWindow);
+      const activeWindow = getActiveWindow(input.libState);
       let nextCards = candidateCards;
       try {
         nextCards = await buildNextCandidates({
           activeWindow,
-          traitDescriptions: input.traits,
-          latestEventSummary: input.latestEventSummary,
+          worldSnapshotText: input.snapshotText,
+          latestCausalNarrative: input.latestCausalNarrative,
         });
       } catch {
         nextCards = buildInitialCandidates();
@@ -346,16 +436,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setOracleVisualState('idle');
       processingRef.current = false;
 
-      if (input.mythicRelease && input.layer2Events) {
-        const perspective = pickMythicEchoPerspective(
-          input.unlockedPerspectives,
-          [],
-        );
+      if (input.mythicRelease) {
+        const perspective = pickMythicEchoPerspective(FIXED_PERSPECTIVES, []);
         try {
           const { speech } = await fetchMythicEchoVillager({
-            events: input.layer2Events,
+            events: padEventsForLayer3(input.layer2Events),
             perspective,
-            unlockedPerspectives: input.unlockedPerspectives,
+            unlockedPerspectives: [...FIXED_PERSPECTIVES],
+            worldSnapshotText: input.snapshotText,
           });
           setCurrentVillagers(
             villagerSpeechesToAppearance([speech], input.nextRound),
@@ -378,86 +466,208 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [oracleWindow, candidateCards],
+    [candidateCards],
   );
 
-  const applyLayer3AndSync = useCallback(
-    (
-      layer3: Awaited<ReturnType<typeof generateNarrative>>,
-      events: CivilizationEvent[],
-      nextRound: number,
-      mythicRelease: boolean,
-      includeSceneGuide: boolean,
-      syncState: {
-        hidden: HiddenState;
-        stage: StageState;
-        history: CivilizationEvent[];
-        chronicle: ChronicleEntry[];
-        window: OracleSeed[];
-        oracleHist: OracleSeed[];
-        perspectives: string[];
-        title: DivineTitle | null;
-      },
-    ) => {
+  const runPostLayer2Pipeline = useCallback(
+    async (input: {
+      nextRound: number;
+      layer2: Layer2Response;
+      libState: OracleLibraryState;
+      wasSilence: boolean;
+      currentSeed?: OracleSeed;
+      oracleHist: OracleSeed[];
+      prevChronicle: ChronicleEntry[];
+      prevEventHistory: CivilizationEvent[];
+      prevChain: CausalChainEntry[];
+      prevSnapshot: WorldSnapshot | null;
+      prevMaturity: WorldMaturity;
+      prevHidden: HiddenState;
+    }) => {
+      const events = generatedEventsToCivilization(input.layer2.events);
+      const newChainEntries = buildCausalChainEntries(
+        input.layer2.events,
+        events,
+        input.nextRound,
+      );
+      const nextChain = [...input.prevChain, ...newChainEntries];
+      const nextHistory = [...input.prevEventHistory, ...events];
+      const narratives = input.layer2.events.map((e) => e.causal_narrative);
+
+      setCurrentEvents(events);
+      setEventHistory(nextHistory);
+      setCausalChainEntries(nextChain);
+      setCausalNarrativeHistory((prev) => [...prev, ...narratives]);
+      setEventsReady(true);
+
+      const mythicRelease = isMythicRound(input.layer2.events);
+      if (mythicRelease) {
+        setLastMythicRound(input.nextRound);
+      }
+
+      const activeWindow = getActiveWindow(input.libState);
+      let nextSnapshot: WorldSnapshot;
+      try {
+        nextSnapshot = await generateWorldSnapshot({
+          previousSnapshotText: input.prevSnapshot?.text ?? null,
+          activeOracleWindow: activeWindow,
+          events: input.layer2.events,
+          causalChain: nextChain,
+          roundNumber: input.nextRound,
+          eventIds: events.map((e) => e.id),
+        });
+      } catch {
+        nextSnapshot = {
+          id: `ws-fb-${Date.now()}`,
+          text:
+            input.prevSnapshot?.text ??
+            `${INITIAL_WORLD_SNAPSHOT_TEXT}。${narratives[0] ?? ''}`,
+          basedOnEventIds: events.map((e) => e.id),
+          round: input.nextRound,
+        };
+      }
+      setWorldSnapshot(nextSnapshot);
+
+      const includeSceneGuide = shouldIncludeSceneGuide(
+        input.nextRound,
+        lastSceneGuideRound,
+        hadMythicLastRound,
+      );
+
+      let evalResult;
+      try {
+        evalResult = await evaluateState({
+          worldSnapshotText: nextSnapshot.text,
+          events: input.layer2.events,
+          previousHiddenState: input.prevHidden,
+          previousMaturity: input.prevMaturity,
+          roundNumber: input.nextRound,
+          isSilenceRound: input.wasSilence,
+        });
+      } catch {
+        evalResult = {
+          hiddenState: input.prevHidden,
+          worldMaturity: input.prevMaturity,
+        };
+      }
+
+      const maturityStageChanged =
+        evalResult.worldMaturity.stage !== input.prevMaturity.stage;
+      const villagerCount = computeVillagerCount(input.layer2.events, {
+        maturityStageChanged,
+      });
+      const perspectives = pickPerspectivesForRound(
+        FIXED_PERSPECTIVES,
+        villagerCount,
+      );
+      const paddedEvents = padEventsForLayer3(input.layer2.events);
+
+      let layer3;
+      try {
+        layer3 = await generateNarrative({
+          currentOracleSeed: input.currentSeed,
+          events: paddedEvents,
+          roundNumber: input.nextRound,
+          unlockedPerspectives: [...FIXED_PERSPECTIVES],
+          worldSnapshotText: nextSnapshot.text,
+          causalNarrative: narratives[0],
+          flags: {
+            villagerCount,
+            perspectives,
+            isMythicRelease: mythicRelease,
+            includeSceneGuide,
+            isSilenceRound: input.wasSilence,
+            consecutiveSilenceCount: input.wasSilence
+              ? consecutiveSilenceCount + 1
+              : consecutiveSilenceCount,
+            maturityStageChanged,
+            previousMaturityStage: input.prevMaturity.stage,
+            newMaturityStage: evalResult.worldMaturity.stage,
+          },
+        });
+      } catch {
+        layer3 = {
+          villagerSpeeches: perspectives.slice(0, villagerCount).map((p, i) => ({
+            id: `v-fb-${i}`,
+            text: '变化来得比预想更快。',
+            perspective: p,
+            triggeredAt: Date.now(),
+            triggerReason: '事件反应' as const,
+          })),
+          chronicle: {
+            id: `c-fb-${Date.now()}`,
+            text: input.wasSilence
+              ? `第${input.nextRound}纪元，天空沉寂，旧谕被重新解读。`
+              : `第${input.nextRound}纪元，世界在神谕下悄然偏移。`,
+            relatedEventId: events[0]?.id ?? '',
+            timestamp: Date.now(),
+          },
+          oracleSpeech: pickOracleFallbackSpeech(),
+          traitDescriptions: [],
+        };
+      }
+
+      const nextChronicle = [...input.prevChronicle, layer3.chronicle];
       setCurrentVillagers(
-        villagerSpeechesToAppearance(layer3.villagerSpeeches, nextRound),
+        villagerSpeechesToAppearance(layer3.villagerSpeeches, input.nextRound),
       );
       setCurrentChronicleText(layer3.chronicle.text);
-      setChronicleEntries(syncState.chronicle);
+      setChronicleEntries(nextChronicle);
       setLatestOracleSpeech(layer3.oracleSpeech);
       setOracleVisualState('speaking');
-      appendChat('oracle', layer3.oracleSpeech, nextRound);
-      setTraitDescriptions(layer3.traitDescriptions);
-
-      const trees: Record<string, MemoryTreeNode[]> = {};
-      for (const evt of events) {
-        trees[evt.id] = evt.memoryTreeNodes;
-      }
-      setMemoryTreesByEventId((prev) => ({ ...prev, ...trees }));
-
-      const snap = buildWorldStateSnapshot({
-        hiddenState: syncState.hidden,
-        stageState: syncState.stage,
-        traitDescriptions: layer3.traitDescriptions,
-        currentTitle: syncState.title,
-        eventHistory: syncState.history,
-        oracleWindow: syncState.window,
-        fullOracleHistory: syncState.oracleHist,
-        fullChronicle: syncState.chronicle,
-        unlockedPerspectives: syncState.perspectives,
-      });
-      setStatusSnapshot({ ...snap, tendencies: snap.tendencies });
-      if (syncState.title) {
-        setCurrentTitle(syncState.title);
-      } else if (layer3.traitDescriptions.length) {
-        setCurrentTitle(snap.currentTitle);
-      }
+      appendChat('oracle', layer3.oracleSpeech, input.nextRound);
+      setHiddenState(evalResult.hiddenState);
+      setWorldMaturity(evalResult.worldMaturity);
 
       if (includeSceneGuide) {
-        setLastSceneGuideRound(nextRound);
+        setLastSceneGuideRound(input.nextRound);
       }
-      setHadMythicLastRound(mythicRelease);
+
+      syncStatusSnapshot({
+        hidden: evalResult.hiddenState,
+        snapshot: nextSnapshot,
+        maturity: evalResult.worldMaturity,
+        history: nextHistory,
+        libState: input.libState,
+        oracleHist: input.oracleHist,
+        chronicle: nextChronicle,
+        chain: nextChain,
+      });
+
+      await finishRound({
+        nextRound: input.nextRound,
+        latestCausalNarrative: narratives[0] ?? '',
+        mythicRelease,
+        wasSilence: input.wasSilence,
+        layer2Events: input.layer2.events,
+        libState: input.libState,
+        snapshotText: nextSnapshot.text,
+      });
     },
-    [appendChat],
+    [
+      appendChat,
+      consecutiveSilenceCount,
+      finishRound,
+      hadMythicLastRound,
+      lastSceneGuideRound,
+      syncStatusSnapshot,
+    ],
   );
 
   const runSilenceRound = useCallback(async () => {
     if (processingRef.current) return;
     processingRef.current = true;
     const nextRound = roundNumber + 1;
-    const activeWindow = getActiveWindow(oracleWindow);
+    const activeWindow = getActiveWindow(oracleLibState);
 
     setCyclePhase('processing');
     setProcessingMessage(pickProcessingMessage());
     setEventsReady(false);
     setMainView('idle');
 
-    let stateAfterSilence = applySilencePressure(hiddenState, activeWindow);
-    setHiddenState(stateAfterSilence);
-
     try {
       const statusResult = await fetchSilenceStatusVillagers({
-        unlockedPerspectives,
+        unlockedPerspectives: [...FIXED_PERSPECTIVES],
         consecutiveSilenceCount: consecutiveSilenceCount + 1,
       });
       setCurrentVillagers(
@@ -467,171 +677,47 @@ export function GameProvider({ children }: { children: ReactNode }) {
       /* keep prior villagers on failure */
     }
 
-    let layer2;
+    let layer2: Layer2Response;
     try {
       layer2 = await generateEvent({
-        hiddenState: stateAfterSilence,
         activeOracleWindow: activeWindow,
+        oracleLibrary: getOracleLibrary(oracleLibState),
+        causalChain: causalChainEntries,
+        lastMythicRound,
+        recentEventSummaries: eventHistory.slice(-6).map((e) => e.summary),
         roundNumber: nextRound,
         isSilenceRound: true,
       });
     } catch {
-      const e1Summary = '人们开始回头翻找旧的神谕。';
-      const e2Summary = '祭司阶层在古卷中寻找解释。';
-      layer2 = {
-        events: [
-          {
-            eventSummary: e1Summary,
-            misinterpretationRationale: '沉默中被过度解读。',
-            memoryTreeNodes: buildPlaceholderMemoryTree(
-              activeWindow,
-              e1Summary,
-              true,
-            ),
-            isMythicEvent: false,
-          },
-          {
-            eventSummary: e2Summary,
-            misinterpretationRationale: '旧谕被重新诵读。',
-            memoryTreeNodes: buildPlaceholderMemoryTree(
-              activeWindow,
-              e2Summary,
-              true,
-            ),
-            isMythicEvent: false,
-          },
-        ],
-        delta: {},
-        interpretation_drift: 0.35,
-        isMythicRelease: false,
-      } as Awaited<ReturnType<typeof generateEvent>>;
+      layer2 = buildLayer2Fallback(activeWindow, { isSilence: true });
     }
 
-    const events = generatedEventsToCivilization(layer2.events);
-    setCurrentEvents(events);
-    setEventHistory((prev) => [...prev, ...events]);
-    setEventsReady(true);
-
-    const anchor = resolveValueAnchorForLayer2(stateAfterSilence);
-    stateAfterSilence = processLayer2Result({
-      hiddenState: stateAfterSilence,
+    await runPostLayer2Pipeline({
+      nextRound,
       layer2,
-      valueAnchor: anchor,
-      preRoundPressure: stateAfterSilence.drift_pressure,
-    });
-    setHiddenState(stateAfterSilence);
-
-    const transition = evaluateStageTransition({
-      stageState,
-      hiddenState: stateAfterSilence,
-      driftPressure: stateAfterSilence.drift_pressure,
-      hadMythicRelease: layer2.isMythicRelease,
-    });
-    setStageState(transition.stageState);
-    const newPerspectives = transition.stageChanged
-      ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
-      : unlockedPerspectives;
-    if (transition.stageChanged) {
-      setUnlockedPerspectives(newPerspectives);
-    }
-
-    const perspectives = pickPerspectivesForRound(newPerspectives, 1);
-
-    let titleForSync = currentTitle;
-    if (transition.stageChanged) {
-      const newTitle = computeDivineTitle(
-        stateAfterSilence,
-        fullOracleHistory,
-      );
-      setCurrentTitle(newTitle);
-      titleForSync = newTitle;
-    }
-
-    let layer3;
-    try {
-      layer3 = await generateNarrative({
-        events: layer2.events,
-        hiddenState: stateAfterSilence,
-        roundNumber: nextRound,
-        unlockedPerspectives: newPerspectives,
-        flags: {
-          villagerCount: 1,
-          perspectives,
-          isMythicRelease: layer2.isMythicRelease,
-          includeSceneGuide: false,
-          isSilenceRound: true,
-          consecutiveSilenceCount: consecutiveSilenceCount + 1,
-          stageChanged: transition.stageChanged,
-          previousStage: stageState.currentStage,
-          newStage: transition.newStage,
-          titleRationale: transition.stageChanged
-            ? titleForSync?.rationale
-            : undefined,
-        },
-      });
-    } catch {
-      layer3 = {
-        villagerSpeeches: perspectives.map((p, i) => ({
-          id: `v-fb-${i}`,
-          text: '变化来得比预想更快。',
-          perspective: p,
-          triggeredAt: Date.now(),
-          triggerReason: '事件反应' as const,
-        })),
-        chronicle: {
-          id: `c-fb-${Date.now()}`,
-          text: `第${nextRound}纪元，天空沉寂，旧谕被重新解读。`,
-          relatedEventId: events[0]?.id ?? '',
-          timestamp: Date.now(),
-        },
-        oracleSpeech: pickOracleFallbackSpeech(),
-        traitDescriptions: traitDescriptions.length
-          ? traitDescriptions
-          : fallbackTraits(),
-      };
-    }
-
-    applyLayer3AndSync(
-      layer3,
-      events,
-      nextRound,
-      layer2.isMythicRelease,
-      false,
-      {
-        hidden: stateAfterSilence,
-        stage: transition.stageState,
-        history: [...eventHistory, ...events],
-        chronicle: [...chronicleEntries, layer3.chronicle],
-        window: oracleWindow,
-        oracleHist: fullOracleHistory,
-        perspectives: newPerspectives,
-        title: titleForSync,
-      },
-    );
-
-    await finishRound({
-      nextRound,
-      latestEventSummary: events[0]?.summary ?? '',
-      mythicRelease: layer2.isMythicRelease,
+      libState: oracleLibState,
       wasSilence: true,
-      traits: layer3.traitDescriptions,
-      layer2Events: layer2.events,
-      unlockedPerspectives: newPerspectives,
+      oracleHist: fullOracleHistory,
+      prevChronicle: chronicleEntries,
+      prevEventHistory: eventHistory,
+      prevChain: causalChainEntries,
+      prevSnapshot: worldSnapshot,
+      prevMaturity: worldMaturity,
+      prevHidden: hiddenState,
     });
   }, [
     roundNumber,
-    oracleWindow,
-    hiddenState,
-    unlockedPerspectives,
+    oracleLibState,
     consecutiveSilenceCount,
-    stageState,
-    chronicleEntries,
-    currentTitle,
+    causalChainEntries,
+    lastMythicRound,
     eventHistory,
     fullOracleHistory,
-    traitDescriptions,
-    applyLayer3AndSync,
-    finishRound,
+    chronicleEntries,
+    worldSnapshot,
+    worldMaturity,
+    hiddenState,
+    runPostLayer2Pipeline,
   ]);
 
   const runOracleRound = useCallback(
@@ -639,7 +725,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (processingRef.current) return;
       processingRef.current = true;
       const nextRound = roundNumber + 1;
-      const activeWindow = getActiveWindow(oracleWindow);
 
       setCyclePhase('processing');
       setProcessingMessage(pickProcessingMessage());
@@ -669,199 +754,55 @@ export function GameProvider({ children }: { children: ReactNode }) {
             );
       }
 
-      const nextWindow = pushOracleSeed(oracleWindow, currentSeed);
-      setOracleWindow(nextWindow);
-      setFullOracleHistory((prev) => [...prev, currentSeed]);
+      const nextLibState = pushOracleSeed(oracleLibState, currentSeed);
+      const nextOracleHist = [...fullOracleHistory, currentSeed];
+      setOracleLibState(nextLibState);
+      setFullOracleHistory(nextOracleHist);
 
-      const pressureResult = computePreRoundPressure({
-        hiddenState,
-        activeWindow,
-        currentSeed,
-        fullHistory: [...fullOracleHistory, currentSeed],
-        isSilence: false,
-      });
-
-      let layer2;
+      const activeWindow = getActiveWindow(nextLibState);
+      let layer2: Layer2Response;
       try {
         layer2 = await generateEvent({
-          hiddenState: {
-            ...hiddenState,
-            drift_pressure: pressureResult.pressure,
-          },
-          activeOracleWindow: getActiveWindow(nextWindow),
+          activeOracleWindow: activeWindow,
+          oracleLibrary: getOracleLibrary(nextLibState),
+          causalChain: causalChainEntries,
+          lastMythicRound,
+          recentEventSummaries: eventHistory.slice(-6).map((e) => e.summary),
           currentOracleSeed: currentSeed,
           roundNumber: nextRound,
           isSilenceRound: false,
         });
       } catch {
-        const e1Summary = `人们开始以新的方式理解「${currentSeed.oracle_text}」。`;
-        const e2Summary = '村落里流传着与此相关的议论。';
-        const fallbackWindow = getActiveWindow(nextWindow);
-        layer2 = {
-          events: [
-            {
-              eventSummary: e1Summary,
-              misinterpretationRationale: '神谕被字面理解。',
-              memoryTreeNodes: buildPlaceholderMemoryTree(
-                fallbackWindow,
-                e1Summary,
-              ),
-              isMythicEvent: false,
-            },
-            {
-              eventSummary: e2Summary,
-              misinterpretationRationale: '不同群体产生分歧性解读。',
-              memoryTreeNodes: buildPlaceholderMemoryTree(
-                fallbackWindow,
-                e2Summary,
-              ),
-              isMythicEvent: false,
-            },
-          ],
-          delta: { [currentSeed.value_anchor]: '↑' },
-          interpretation_drift: 0.35,
-          isMythicRelease: pressureResult.isMythicRelease,
-        } as Awaited<ReturnType<typeof generateEvent>>;
+        layer2 = buildLayer2Fallback(activeWindow, { currentSeed });
       }
 
-      const events = generatedEventsToCivilization(layer2.events);
-      setCurrentEvents(events);
-      setEventHistory((prev) => [...prev, ...events]);
-      setEventsReady(true);
-
-      let newHidden = processLayer2Result({
-        hiddenState,
+      await runPostLayer2Pipeline({
+        nextRound,
         layer2,
-        valueAnchor: currentSeed.value_anchor,
-        preRoundPressure: pressureResult.pressure,
-      });
-      setHiddenState(newHidden);
-
-      const transition = evaluateStageTransition({
-        stageState,
-        hiddenState: newHidden,
-        driftPressure: newHidden.drift_pressure,
-        hadMythicRelease: layer2.isMythicRelease,
-      });
-      setStageState(transition.stageState);
-      const newPerspectives = transition.stageChanged
-        ? unlockPerspectivesForStage(unlockedPerspectives, transition.newStage)
-        : unlockedPerspectives;
-      if (transition.stageChanged) {
-        setUnlockedPerspectives(newPerspectives);
-      }
-
-      const villagerCount = computeVillagerCount(
-        layer2.interpretation_drift,
-        newHidden,
-      );
-      const perspectives = pickPerspectivesForRound(
-        newPerspectives,
-        villagerCount,
-      );
-      const includeSceneGuide = shouldIncludeSceneGuide(
-        nextRound,
-        lastSceneGuideRound,
-        hadMythicLastRound,
-      );
-
-      let titleForSync = currentTitle;
-      if (transition.stageChanged) {
-        const newTitle = computeDivineTitle(newHidden, [
-          ...fullOracleHistory,
-          currentSeed,
-        ]);
-        setCurrentTitle(newTitle);
-        titleForSync = newTitle;
-      }
-
-      let layer3;
-      try {
-        layer3 = await generateNarrative({
-          currentOracleSeed: currentSeed,
-          events: layer2.events,
-          hiddenState: newHidden,
-          roundNumber: nextRound,
-          unlockedPerspectives: newPerspectives,
-          flags: {
-            villagerCount,
-            perspectives,
-            isMythicRelease: layer2.isMythicRelease,
-            includeSceneGuide,
-            isSilenceRound: false,
-            stageChanged: transition.stageChanged,
-            previousStage: stageState.currentStage,
-            newStage: transition.newStage,
-            titleRationale: transition.stageChanged
-              ? titleForSync?.rationale
-              : undefined,
-          },
-        });
-      } catch {
-        layer3 = {
-          villagerSpeeches: perspectives.slice(0, villagerCount).map((p, i) => ({
-            id: `v-fb-${i}`,
-            text: '变化来得比预想更快。',
-            perspective: p,
-            triggeredAt: Date.now(),
-            triggerReason: '事件反应' as const,
-          })),
-          chronicle: {
-            id: `c-fb-${Date.now()}`,
-            text: `第${nextRound}纪元，世界在神谕下悄然偏移。`,
-            relatedEventId: events[0]?.id ?? '',
-            timestamp: Date.now(),
-          },
-          oracleSpeech: pickOracleFallbackSpeech(),
-          traitDescriptions: traitDescriptions.length
-            ? traitDescriptions
-            : fallbackTraits(),
-        };
-      }
-
-      applyLayer3AndSync(
-        layer3,
-        events,
-        nextRound,
-        layer2.isMythicRelease,
-        includeSceneGuide,
-        {
-          hidden: newHidden,
-          stage: transition.stageState,
-          history: [...eventHistory, ...events],
-          chronicle: [...chronicleEntries, layer3.chronicle],
-          window: nextWindow,
-          oracleHist: [...fullOracleHistory, currentSeed],
-          perspectives: newPerspectives,
-          title: titleForSync,
-        },
-      );
-
-      await finishRound({
-        nextRound,
-        latestEventSummary: events[0]?.summary ?? '',
-        mythicRelease: layer2.isMythicRelease,
+        libState: nextLibState,
         wasSilence: false,
-        traits: layer3.traitDescriptions,
-        layer2Events: layer2.events,
-        unlockedPerspectives: newPerspectives,
+        currentSeed,
+        oracleHist: nextOracleHist,
+        prevChronicle: chronicleEntries,
+        prevEventHistory: eventHistory,
+        prevChain: causalChainEntries,
+        prevSnapshot: worldSnapshot,
+        prevMaturity: worldMaturity,
+        prevHidden: hiddenState,
       });
     },
     [
       roundNumber,
-      oracleWindow,
-      hiddenState,
+      oracleLibState,
       fullOracleHistory,
-      stageState,
-      unlockedPerspectives,
-      lastSceneGuideRound,
-      hadMythicLastRound,
-      chronicleEntries,
-      currentTitle,
+      causalChainEntries,
+      lastMythicRound,
       eventHistory,
-      traitDescriptions,
-      applyLayer3AndSync,
-      finishRound,
+      chronicleEntries,
+      worldSnapshot,
+      worldMaturity,
+      hiddenState,
+      runPostLayer2Pipeline,
     ],
   );
 
@@ -931,13 +872,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       eventsReady,
       statusPanelOpen,
       restartConfirmOpen,
-      activeOracleWindow: getActiveWindow(oracleWindow),
+      activeOracleWindow: getActiveWindow(oracleLibState),
       fullOracleHistory,
       chronicleEntries,
       currentChronicleText,
       chatLog,
       currentEvents,
-      memoryTreesByEventId,
+      causalNarrativeHistory,
       latestOracleSpeech,
       currentVillagers,
       candidateCards,
@@ -968,13 +909,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       eventsReady,
       statusPanelOpen,
       restartConfirmOpen,
-      oracleWindow,
+      oracleLibState,
       fullOracleHistory,
       chronicleEntries,
       currentChronicleText,
       chatLog,
       currentEvents,
-      memoryTreesByEventId,
+      causalNarrativeHistory,
       latestOracleSpeech,
       currentVillagers,
       candidateCards,

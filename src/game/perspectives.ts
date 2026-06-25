@@ -1,11 +1,13 @@
-import { STAGE_PERSPECTIVE_UNLOCKS, type StageLabel } from '@shared/engine';
+import { FIXED_PERSPECTIVES } from '@shared/engine';
 import type { CharacterRole } from './uiTypes';
 
 const PERSPECTIVE_TO_ROLE: Record<string, CharacterRole> = {
   农夫: 'farmer',
   工匠: 'scholar',
+  商旅: 'merchant',
   游商: 'merchant',
   祭司: 'priest',
+  长者: 'ruler',
   信众: 'priest',
   文书官: 'scholar',
   士兵: 'warrior',
@@ -23,22 +25,16 @@ const PERSPECTIVE_TO_ROLE: Record<string, CharacterRole> = {
   历法官: 'ruler',
 };
 
-const INITIAL_PERSPECTIVES = STAGE_PERSPECTIVE_UNLOCKS['萌芽时代'];
-
 export function getInitialPerspectives(): string[] {
-  return [...INITIAL_PERSPECTIVES];
+  return [...FIXED_PERSPECTIVES];
 }
 
+/** @deprecated v8.0 — fixed five perspectives */
 export function unlockPerspectivesForStage(
-  unlocked: string[],
-  stage: StageLabel,
+  _unlocked: string[],
+  _stage: unknown,
 ): string[] {
-  const additions = STAGE_PERSPECTIVE_UNLOCKS[stage] ?? [];
-  const set = new Set(unlocked);
-  for (const p of additions) {
-    set.add(p);
-  }
-  return [...set];
+  return [...FIXED_PERSPECTIVES];
 }
 
 export function perspectiveToCharacterRole(perspective: string): CharacterRole {

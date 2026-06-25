@@ -1,34 +1,60 @@
 import type {
+  CausalChainEntry,
   ChronicleEntry,
   CivilizationEvent,
-  DivineTitle,
   GeneratedEvent,
   HiddenState,
+  InterpretationDrift,
   OracleSeed,
-  ValueAnchor,
   VillagerSpeech,
+  WorldMaturity,
+  WorldSnapshot,
   WorldStatePanelSnapshot,
 } from '@shared/types';
-import { DRIFT_PRESSURE_CONFIG, VALUE_ANCHORS } from '@shared/engine';
-import { buildTendencyBars } from '@shared/engine';
-import type { StageLabel, StageState } from './stage';
-import { computeDivineTitle } from './title';
-import { getDominantDimension } from './stage';
+import { FIXED_PERSPECTIVES, buildTendencyBars } from '@shared/engine';
+import { createInitialWorldMaturity } from '@shared/engine/maturity';
 
-const EXTREME_HIGH = 85;
-const EXTREME_LOW = 15;
+const DRIFT_RANK: Record<InterpretationDrift, number> = {
+  low: 0,
+  mid: 1,
+  high: 2,
+  mythic: 3,
+};
 
 export function computeVillagerCount(
-  interpretationDrift: number,
-  hiddenState: HiddenState,
+  events: GeneratedEvent[],
+  options?: { maturityStageChanged?: boolean },
 ): number {
-  let count = 1;
-  if (interpretationDrift >= 0.6) count += 1;
-  const hasExtreme = VALUE_ANCHORS.some(
-    (dim) => hiddenState[dim] >= EXTREME_HIGH || hiddenState[dim] <= EXTREME_LOW,
-  );
-  if (hasExtreme) count += 1;
+  let count = 2;
+  const maxDrift = maxInterpretationDrift(events);
+  if (maxDrift === 'high' || maxDrift === 'mythic') count += 1;
+  if (options?.maturityStageChanged) count += 1;
   return Math.min(3, count);
+}
+
+export function maxInterpretationDrift(
+  events: GeneratedEvent[],
+): InterpretationDrift {
+  let best: InterpretationDrift = 'low';
+  for (const e of events) {
+    if (DRIFT_RANK[e.interpretation_drift] > DRIFT_RANK[best]) {
+      best = e.interpretation_drift;
+    }
+  }
+  return best;
+}
+
+export function isMythicRound(events: GeneratedEvent[]): boolean {
+  return events.some(
+    (e) => e.interpretation_drift === 'mythic' || e.isMythicEvent,
+  );
+}
+
+export function padEventsForLayer3(
+  events: GeneratedEvent[],
+): [GeneratedEvent, GeneratedEvent] {
+  const first = events[0]!;
+  return [first, events[1] ?? first];
 }
 
 export function shouldIncludeSceneGuide(
@@ -44,29 +70,29 @@ export function shouldIncludeSceneGuide(
 }
 
 export function pickPerspectivesForRound(
-  unlocked: string[],
+  pool: readonly string[],
   count: number,
 ): string[] {
-  const pool = [...unlocked];
+  const available = [...pool];
   const picked: string[] = [];
-  while (picked.length < count && pool.length > 0) {
-    const idx = Math.floor(Math.random() * pool.length);
-    picked.push(pool.splice(idx, 1)[0]!);
+  while (picked.length < count && available.length > 0) {
+    const idx = Math.floor(Math.random() * available.length);
+    picked.push(available.splice(idx, 1)[0]!);
   }
   return picked;
 }
 
 export function pickMythicEchoPerspective(
-  unlocked: string[],
+  pool: readonly string[],
   usedPerspectives: string[],
 ): string {
-  const pool = unlocked.filter((p) => !usedPerspectives.includes(p));
-  const source = pool.length > 0 ? pool : unlocked;
+  const available = pool.filter((p) => !usedPerspectives.includes(p));
+  const source = available.length > 0 ? available : [...pool];
   return source[Math.floor(Math.random() * source.length)] ?? '农夫';
 }
 
 export function generatedEventsToCivilization(
-  events: [GeneratedEvent, GeneratedEvent],
+  events: GeneratedEvent[],
   now = Date.now(),
 ): CivilizationEvent[] {
   return events.map((e, i) => ({
@@ -74,47 +100,58 @@ export function generatedEventsToCivilization(
     summary: e.eventSummary,
     timestamp: now + i,
     causalChain: [e.misinterpretationRationale],
-    memoryTreeNodes: e.memoryTreeNodes,
+    memoryTreeNodes: e.memoryTreeNodes ?? [],
     isMythicEvent: e.isMythicEvent,
+    causal_narrative: e.causal_narrative,
+    interpretation_drift: e.interpretation_drift,
+    relatedOracleIds: e.relatedOracleIds,
+  }));
+}
+
+export function buildCausalChainEntries(
+  events: GeneratedEvent[],
+  civilizationEvents: CivilizationEvent[],
+  round: number,
+): CausalChainEntry[] {
+  return events.map((e, i) => ({
+    id: `cc-${civilizationEvents[i]?.id ?? round}-${i}`,
+    chainText: e.causal_narrative,
+    relatedOracleIds: e.relatedOracleIds ?? [],
+    relatedEventIds: civilizationEvents[i]?.id ? [civilizationEvents[i]!.id] : [],
+    createdAtRound: round,
   }));
 }
 
 export function buildWorldStateSnapshot(input: {
   hiddenState: HiddenState;
-  stageState: StageState;
-  traitDescriptions: string[];
-  currentTitle: DivineTitle | null;
+  worldSnapshot: WorldSnapshot | null;
+  worldMaturity: WorldMaturity;
   eventHistory: CivilizationEvent[];
-  oracleWindow: OracleSeed[];
+  activeOracleWindow: OracleSeed[];
+  oracleLibrary: OracleSeed[];
   fullOracleHistory: OracleSeed[];
   fullChronicle: ChronicleEntry[];
-  unlockedPerspectives: string[];
+  causalChainEntries: CausalChainEntry[];
 }): WorldStatePanelSnapshot & {
   tendencies: ReturnType<typeof buildTendencyBars>;
 } {
-  const title =
-    input.currentTitle ??
-    computeDivineTitle(input.hiddenState, input.fullOracleHistory);
-
+  const maturity = input.worldMaturity ?? createInitialWorldMaturity();
   return {
-    stage: input.stageState.currentStage,
-    traitDescriptions: input.traitDescriptions,
-    currentTitle: title,
+    stage: `${maturity.overall}% · ${maturity.stage}`,
+    traitDescriptions: [],
+    currentTitle: null,
     recentEvents: input.eventHistory.slice(-6).map((e) => e.summary),
-    activeOracleWindow: input.oracleWindow.filter((s) => s.isActive),
+    activeOracleWindow: input.activeOracleWindow,
     fullOracleHistory: input.fullOracleHistory,
     fullChronicle: input.fullChronicle,
-    unlockedPerspectives: input.unlockedPerspectives,
+    unlockedPerspectives: [...FIXED_PERSPECTIVES],
+    worldSnapshot: input.worldSnapshot,
+    worldMaturity: maturity,
+    hiddenState: input.hiddenState,
+    oracleLibrary: input.oracleLibrary,
+    causalChainEntries: input.causalChainEntries,
     tendencies: buildTendencyBars(input.hiddenState),
   };
-}
-
-export function resolveValueAnchorForLayer2(
-  hiddenState: HiddenState,
-  seed?: OracleSeed,
-): ValueAnchor {
-  if (seed) return seed.value_anchor;
-  return getDominantDimension(hiddenState) ?? '秩序';
 }
 
 export function villagerSpeechesToAppearance(
@@ -129,10 +166,6 @@ export function villagerSpeechesToAppearance(
   }));
 }
 
-export function isMythicPressure(pressure: number): boolean {
-  return pressure >= DRIFT_PRESSURE_CONFIG.high_threshold;
-}
-
-export function stageLabelDisplay(stage: StageLabel): string {
-  return stage;
+export function getFixedPerspectives(): readonly string[] {
+  return FIXED_PERSPECTIVES;
 }
