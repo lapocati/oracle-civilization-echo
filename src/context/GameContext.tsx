@@ -24,6 +24,7 @@ import {
   INITIAL_WORLD_SNAPSHOT_TEXT,
   createInitialWorldMaturity,
 } from '@shared/engine/maturity';
+import { isValidFreeOracleInput } from '@shared/engine/oracleInput';
 import {
   OPENING_ORACLE_SPEECH,
   buildInitialCandidates,
@@ -33,6 +34,7 @@ import {
   buildWorldStateSnapshot,
   buildCausalChainEntries,
   computeVillagerCount,
+  isSevereMisread,
   createEmptyOracleLibraryState,
   createInitialHiddenState,
   evaluateState,
@@ -112,19 +114,20 @@ function buildLayer2Fallback(
     ? '人们开始回头翻找旧的神谕。'
     : `人们开始以新的方式理解「${relatedText}」。`;
   const narrative = isSilence
-    ? '天空沉默太久，村中的人便从记忆里翻出旧日神谕，各自选出一句来安慰自己。'
-    : `新降下的神谕落入他们耳中，他们先照着字面去做，继而彼此争执，于是村落里生出了新的规矩。`;
+    ? '天空沉寂数日后，长老们召集青年按旧谕轮值田间。继而邻里效仿，添补了荒地的苗，渐渐稳住了一季的收成。'
+    : `新降下的神谕落入他们耳中，他们领会其意。继而邻里效仿，添补了未尽的劳作，于是村落里渐渐生出与此相关的礼俗与协作。`;
 
   return {
     events: [
       {
         eventSummary: summary,
         misinterpretationRationale: isSilence
-          ? '沉默中被过度解读。'
-          : '神谕被字面理解。',
+          ? '无新谕时，旧谕被延伸为互助生产的日常安排。'
+          : '神谕意图被正确延伸为可执行的日常实践。',
         isMythicEvent: false,
         causal_narrative: narrative,
-        interpretation_drift: 'mid',
+        interpretation_outcome: 'extension',
+        interpretation_drift: 'low',
         relatedOracleIds: oracleIds.slice(0, Math.max(1, oracleIds.length)),
       },
     ],
@@ -567,6 +570,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       );
       const paddedEvents = padEventsForLayer3(input.layer2.events);
 
+      const severeMisread = isSevereMisread(input.layer2.events);
       let layer3;
       try {
         layer3 = await generateNarrative({
@@ -588,6 +592,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
             maturityStageChanged,
             previousMaturityStage: input.prevMaturity.stage,
             newMaturityStage: evalResult.worldMaturity.stage,
+            currentMaturityStage: evalResult.worldMaturity.stage,
+            severeMisread,
           },
         });
       } catch {
@@ -692,6 +698,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         recentEventSummaries: eventHistory.slice(-6).map((e) => e.summary),
         roundNumber: nextRound,
         isSilenceRound: true,
+        maturityStage: worldMaturity.stage,
       });
     } catch {
       layer2 = buildLayer2Fallback(activeWindow, { isSilence: true });
@@ -737,26 +744,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setMainView('idle');
 
       let currentSeed: OracleSeed;
-      try {
-        currentSeed = await normalizeOracle(playerText, semanticOrigin);
-      } catch {
+      if (semanticOrigin === 'preset') {
         const template = Object.values(ORACLE_TEMPLATE_MAP).find(
           (t) => t.oracle_text === playerText,
         );
         currentSeed = template
-          ? buildOracleSeed(template, semanticOrigin)
-          : buildOracleSeed(
-              {
-                id: 'fallback',
-                oracle_text: playerText,
-                category: '秩序观',
-                intensity: 0.5,
-                interpretation_scope: 'worldview',
-                cognitive_operation: 'amplify',
-                value_anchor: '秩序',
-              },
-              semanticOrigin,
-            );
+          ? buildOracleSeed(template, 'preset')
+          : await normalizeOracle(playerText, semanticOrigin);
+      } else {
+        currentSeed = await normalizeOracle(playerText, semanticOrigin);
       }
 
       const nextLibState = pushOracleSeed(oracleLibState, currentSeed);
@@ -776,6 +772,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           currentOracleSeed: currentSeed,
           roundNumber: nextRound,
           isSilenceRound: false,
+          maturityStage: worldMaturity.stage,
         });
       } catch {
         layer2 = buildLayer2Fallback(activeWindow, { currentSeed });
@@ -818,6 +815,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const hasFreeText = trimmedFree.length > 0;
 
     if (!selectedChoice && !hasFreeText) return;
+
+    if (hasFreeText && !isValidFreeOracleInput(trimmedFree)) return;
 
     if (selectedChoice && isSilenceChoice(selectedChoice)) {
       appendChat('player', SILENCE_PLAYER_LABEL, roundNumber);

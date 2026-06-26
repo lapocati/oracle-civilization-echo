@@ -21,6 +21,14 @@ const DRIFT_RANK: Record<InterpretationDrift, number> = {
   mythic: 3,
 };
 
+export function isSevereMisread(events: GeneratedEvent[]): boolean {
+  return events.some((e) => {
+    const outcome = e.interpretation_outcome ?? 'misread';
+    if (outcome !== 'misread') return false;
+    return e.interpretation_drift === 'high' || e.interpretation_drift === 'mythic';
+  });
+}
+
 export function computeVillagerCount(
   events: GeneratedEvent[],
   options?: { maturityStageChanged?: boolean },
@@ -104,6 +112,7 @@ export function generatedEventsToCivilization(
     isMythicEvent: e.isMythicEvent,
     causal_narrative: e.causal_narrative,
     interpretation_drift: e.interpretation_drift,
+    interpretation_outcome: e.interpretation_outcome,
     relatedOracleIds: e.relatedOracleIds,
   }));
 }
@@ -119,6 +128,7 @@ export function buildCausalChainEntries(
     relatedOracleIds: e.relatedOracleIds ?? [],
     relatedEventIds: civilizationEvents[i]?.id ? [civilizationEvents[i]!.id] : [],
     createdAtRound: round,
+    interpretation_outcome: e.interpretation_outcome,
   }));
 }
 

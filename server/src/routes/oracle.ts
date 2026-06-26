@@ -4,6 +4,7 @@ import { chatWithRetry } from '../llm/deepseek.js';
 import { buildLayer1Prompt } from '../prompts/layer1.js';
 import { parseLayer1Output, normalizeRequestSchema } from '../validators/schemas.js';
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
+import { isLeakedOracleText } from '@shared/engine/oracleInput.js';
 
 const router = Router();
 
@@ -22,7 +23,17 @@ router.post(
         },
         { role: 'user', content: buildLayer1Prompt(playerInput) },
       ],
-      parseLayer1Output,
+      (raw) => {
+        const obj = raw as Record<string, unknown>;
+        if (obj.error === 'invalid_input') {
+          throw new Error('invalid_input');
+        }
+        const parsed = parseLayer1Output(raw);
+        if (isLeakedOracleText(parsed.oracle_text)) {
+          throw new Error('invalid_oracle_text');
+        }
+        return parsed;
+      },
     );
 
     const origin: SemanticOrigin =

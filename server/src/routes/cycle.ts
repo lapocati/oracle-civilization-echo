@@ -4,8 +4,11 @@ import type {
   EvaluateStateResponse,
   GeneratedEvent,
   HiddenState,
+  InterpretationDrift,
+  InterpretationOutcome,
   Layer2Response,
   Layer3Response,
+  MaturityStage,
   OracleSeed,
   TriggerReason,
   VillagerSpeech,
@@ -14,6 +17,7 @@ import type {
 } from '@shared/types.js';
 
 import { pickRandomFallback } from '@shared/oracleFallbacks.js';
+import { createInitialWorldMaturity } from '@shared/engine/maturity.js';
 
 import { chatWithRetry } from '../llm/deepseek.js';
 
@@ -67,11 +71,31 @@ import {
   buildLayer2CausalContext,
   validateOracleSpeech,
   validateVillagerOutput,
+  validateLayer2NoRepetition,
+  validateCurrentOracleReferenced,
 } from '../validators/narrativeValidation.js';
 
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
 
 const router = Router();
+
+function extractRecentOutcomes(
+  causalChain: Array<{ interpretation_outcome?: InterpretationOutcome }>,
+  limit = 3,
+): InterpretationOutcome[] {
+  return causalChain
+    .map((e) => e.interpretation_outcome)
+    .filter((o): o is InterpretationOutcome => o === 'extension' || o === 'misread')
+    .slice(-limit);
+}
+
+function isSevereMisreadEvent(event: GeneratedEvent): boolean {
+  const outcome = event.interpretation_outcome ?? 'misread';
+  if (outcome !== 'misread') return false;
+  return (
+    event.interpretation_drift === 'high' || event.interpretation_drift === 'mythic'
+  );
+}
 
 router.post(
   '/generate-event',
@@ -85,6 +109,9 @@ router.post(
     const recentEventSummaries = body.recentEventSummaries;
     const isSilenceRound = body.isSilenceRound === true;
     const currentOracleSeed = body.currentOracleSeed as OracleSeed | undefined;
+    const maturityStage: MaturityStage =
+      body.maturityStage ?? createInitialWorldMaturity().stage;
+    const recentChainTexts = causalChain.map((e) => String(e.chainText ?? ''));
     const layer2Input = {
       activeOracleWindow,
       oracleLibrary,
@@ -92,12 +119,15 @@ router.post(
       roundNumber,
       lastMythicRound,
       recentEventSummaries,
+      maturityStage,
     };
     const causalContext = buildLayer2CausalContext(
       activeOracleWindow,
       oracleLibrary,
       currentOracleSeed,
     );
+
+    const recentOutcomes = extractRecentOutcomes(causalChain);
 
     let data: Layer2Response;
     try {
@@ -119,8 +149,25 @@ router.post(
           const parsed = parseLayer2Output(raw, {
             roundNumber,
             lastMythicRound,
+            maturityStage,
+            recentOutcomes,
+            currentOracleSeed,
           });
           validateLayer2CausalNarratives(parsed.events, causalContext);
+          validateLayer2NoRepetition(
+            parsed.events,
+            recentChainTexts,
+            recentEventSummaries ?? [],
+          );
+          if (!isSilenceRound && currentOracleSeed) {
+            for (const event of parsed.events) {
+              validateCurrentOracleReferenced(
+                event,
+                currentOracleSeed.id,
+                currentOracleSeed.oracle_text,
+              );
+            }
+          }
           return parsed;
         },
       );
@@ -328,10 +375,15 @@ router.post(
       maturityStageChanged,
       previousMaturityStage,
       newMaturityStage,
+      currentMaturityStage,
+      severeMisread = false,
       stageChanged,
       previousStage,
       newStage,
     } = flags;
+
+    const effectiveSevereMisread =
+      severeMisread || events.some(isSevereMisreadEvent);
 
     const oracleSpeechOptions = {
       isMythicRelease,
@@ -339,6 +391,9 @@ router.post(
       maturityStageChanged,
       previousMaturityStage,
       newMaturityStage,
+      currentMaturityStage:
+        currentMaturityStage ?? newMaturityStage ?? previousMaturityStage,
+      severeMisread: effectiveSevereMisread,
       stageChanged,
       previousStage,
       newStage,

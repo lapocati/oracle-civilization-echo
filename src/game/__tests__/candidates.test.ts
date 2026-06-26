@@ -19,17 +19,17 @@ describe('buildInitialCandidates', () => {
 describe('candidate dedup helpers', () => {
   const base = (overrides: Partial<CandidateCard>): CandidateCard => ({
     id: 'a',
-    displayText: '死亡应该被遗忘',
-    category: '生死观',
+    displayText: '耕种是美德',
+    category: '幸福观',
     source: 'template',
     ...overrides,
   });
 
   it('detects category collision', () => {
     const cards = [
-      base({ id: '1', category: '生死观' }),
-      base({ id: '2', category: '生死观', displayText: '生命高于一切荣耀' }),
-      base({ id: '3', category: '秩序观', displayText: '法律高于人情' }),
+      base({ id: '1', category: '幸福观' }),
+      base({ id: '2', category: '幸福观', displayText: '勤劳为本' }),
+      base({ id: '3', category: '秩序观', displayText: '修路通衢' }),
     ];
     expect(hasDistinctCategories(cards)).toBe(false);
     expect(isValidCandidateSet(cards)).toBe(false);
@@ -38,8 +38,8 @@ describe('candidate dedup helpers', () => {
   it('detects text collision', () => {
     const cards = [
       base({ id: '1' }),
-      base({ id: '2', category: '秩序观' }),
-      base({ id: '3', category: '真理观', displayText: '死亡应该被遗忘' }),
+      base({ id: '2', category: '秩序观', displayText: '引流灌溉' }),
+      base({ id: '3', category: '真理观', displayText: '耕种是美德' }),
     ];
     expect(hasDistinctTexts(cards)).toBe(false);
     expect(isValidCandidateSet(cards)).toBe(false);
@@ -48,8 +48,8 @@ describe('candidate dedup helpers', () => {
   it('accepts valid triple', () => {
     const cards = [
       base({ id: '1' }),
-      base({ id: '2', category: '秩序观', displayText: '法律高于人情' }),
-      base({ id: '3', category: '真理观', displayText: '知识属于所有人' }),
+      base({ id: '2', category: '秩序观', displayText: '修路通衢' }),
+      base({ id: '3', category: '真理观', displayText: '传授技艺' }),
     ];
     expect(isValidCandidateSet(cards)).toBe(true);
   });

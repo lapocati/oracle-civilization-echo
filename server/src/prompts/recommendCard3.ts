@@ -2,7 +2,7 @@ export function buildRecommendCard3Prompt(
   worldSnapshotText: string,
   latestCausalNarrative: string,
 ): string {
-  return `你是一个神谕推荐系统。基于以下信息，为见证者推荐一条"回应现状"的新神谕：
+  return `你是一个神谕推荐系统。基于以下信息，为见证者推荐一条"回应现状、推动建设"的新神谕：
 
 【当前世界画像】
 ${worldSnapshotText || '（暂无）'}
@@ -11,7 +11,9 @@ ${worldSnapshotText || '（暂无）'}
 ${latestCausalNarrative}
 
 【说明】
-为玩家生成一条"对当下世界状况做出回应"的新神谕。
+为玩家生成一条对当下世界状况做出回应的建设型神谕。
+- 缺粮→水利/储粮；分裂→互助/公平；无文字→记史/传授
+- 禁止抽象哲学、战争煽动、虚无主义
 
 输出格式：
 {
@@ -23,5 +25,5 @@ ${latestCausalNarrative}
 }
 
 【关键约束】
-- 生成的神谕必须像"法律高于人情""知识属于所有人"一样，用日常语言直接宣告一个立场。`;
+- 生成的神谕必须像"集市公平""记述历史""协作耕耘"一样，用日常语言直接宣告建设行动。`;
 }

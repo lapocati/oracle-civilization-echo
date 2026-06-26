@@ -3,9 +3,58 @@ import { createInitialHiddenState } from '../hiddenState';
 import { createInitialWorldMaturity } from '@shared/engine/maturity';
 import {
   buildWorldStateSnapshot,
+  isSevereMisread,
   pickMythicEchoPerspective,
   shouldIncludeSceneGuide,
 } from '../cycleHelpers';
+import type { GeneratedEvent } from '@shared/types';
+
+function makeEvent(
+  partial: Partial<GeneratedEvent>,
+): GeneratedEvent {
+  return {
+    eventSummary: '测试',
+    misinterpretationRationale: '测试',
+    isMythicEvent: false,
+    causal_narrative: '他们渐渐落实神谕。',
+    interpretation_drift: 'low',
+    interpretation_outcome: 'extension',
+    relatedOracleIds: ['s1'],
+    ...partial,
+  };
+}
+
+describe('isSevereMisread', () => {
+  it('returns false for extension events even with high drift', () => {
+    expect(
+      isSevereMisread([
+        makeEvent({
+          interpretation_outcome: 'extension',
+          interpretation_drift: 'high',
+        }),
+      ]),
+    ).toBe(false);
+  });
+
+  it('returns true only for misread with high or mythic drift', () => {
+    expect(
+      isSevereMisread([
+        makeEvent({
+          interpretation_outcome: 'misread',
+          interpretation_drift: 'high',
+        }),
+      ]),
+    ).toBe(true);
+    expect(
+      isSevereMisread([
+        makeEvent({
+          interpretation_outcome: 'misread',
+          interpretation_drift: 'low',
+        }),
+      ]),
+    ).toBe(false);
+  });
+});
 
 describe('buildWorldStateSnapshot', () => {
   it('includes v8.0 world portrait, maturity, oracle library, and causal chain', () => {

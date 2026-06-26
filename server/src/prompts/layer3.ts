@@ -9,7 +9,7 @@ function formatEvents(events: [GeneratedEvent, GeneratedEvent]): string {
   return unique
     .map(
       (e, i) =>
-        `事件${i + 1}：${e.eventSummary}\ncausal_narrative：${e.causal_narrative}\n误解逻辑：${e.misinterpretationRationale}`,
+        `事件${i + 1}：${e.eventSummary} | outcome=${e.interpretation_outcome ?? 'misread'}\ncausal_narrative：${e.causal_narrative}\n解读逻辑：${e.misinterpretationRationale}`,
     )
     .join('\n\n');
 }
@@ -78,12 +78,38 @@ export interface OracleSpeechOptions {
   maturityStageChanged?: boolean;
   previousMaturityStage?: MaturityStage;
   newMaturityStage?: MaturityStage;
+  currentMaturityStage?: MaturityStage;
+  severeMisread?: boolean;
   /** @deprecated v8.0 — use maturityStageChanged */
   stageChanged?: boolean;
   /** @deprecated v8.0 */
   previousStage?: string;
   /** @deprecated v8.0 */
   newStage?: string;
+}
+
+function buildOracleSpeechClosingRules(options: OracleSpeechOptions): string {
+  const lines = [
+    '- 你是因果解释整合器，不是事件生成器。整合 causal_narrative + 世界画像，不创造新事件',
+    '- 禁止直接评价玩家本人，只评价见证者的神格行为',
+    '- 禁止给出建议或纠正见证者的选择',
+    '- 默认以观察/见证收束，末尾不要求降下神谕',
+  ];
+  if (options.severeMisread) {
+    lines.push(
+      '- 本轮误解严重（high/mythic）：末尾追加 1 句，温和请求见证者降下下一条神谕（勿用固定套话）',
+    );
+  }
+  const stage =
+    options.currentMaturityStage ??
+    options.newMaturityStage ??
+    options.previousMaturityStage;
+  if (stage === '萌芽' && !options.severeMisread) {
+    lines.push(
+      '- 聚落尚幼：可追加 1 句软性建设引导（如耕作、聚居、互助），不算催谕',
+    );
+  }
+  return lines.join('\n');
 }
 
 export function buildOracleSpeechPrompt(
@@ -119,10 +145,7 @@ export function buildOracleSpeechPrompt(
   return `你是神谕者——最后一个永远记得见证者的信徒。撰写本轮总结发言。
 
 【硬约束】
-- 你是因果解释整合器，不是事件生成器。整合 causal_narrative + 世界画像，不创造新事件
-- 禁止直接评价玩家本人，只评价见证者的神格行为
-- 禁止给出建议或纠正见证者的选择
-- 末尾必须请求见证者降下下一条神谕
+${buildOracleSpeechClosingRules(options)}
 
 【当前世界画像】
 ${worldSnapshotText}
@@ -137,7 +160,7 @@ ${extras.length ? `【额外要求】\n${extras.join('\n')}` : ''}
 
 输出 JSON：
 {
-  "speech": "神谕者总结发言（100-200字，文学化叙事，末尾请求下一条神谕）"
+  "speech": "神谕者总结发言（100-200字，文学化叙事）"
 }`;
 }
 
@@ -288,11 +311,14 @@ export function buildSilenceOracleSpeechPrompt(
     );
   }
 
+  const closingRules = options
+    ? buildOracleSpeechClosingRules(options)
+    : '- 提及沉默，语气温和不催促\n- 默认以观察收束，不要求降下神谕';
+
   return `你是神谕者。沉默轮总结发言。
 
 【硬约束】
-- 提及沉默，语气温和不催促
-- 末尾必须请求见证者降下下一条神谕
+${closingRules}
 - 禁止直接评价玩家本人
 
 ${toneGuide}
@@ -306,6 +332,6 @@ ${formatEvents(events)}
 
 输出 JSON：
 {
-  "speech": "神谕者总结发言（100-200字，末尾请求下一条神谕）"
+  "speech": "神谕者总结发言（100-200字）"
 }`;
 }

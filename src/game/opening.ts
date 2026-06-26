@@ -1,7 +1,7 @@
 import type { VillagerSpeech } from '@shared/types';
 
 export const OPENING_ORACLE_SPEECH =
-  '他们刚刚学会耕种。他们还不会写字。可他们已经开始仰望天空了——因为他们知道，有人在看着他们。见证者，你来了。他们还不知道你的名字，但他们会知道的。';
+  '他们刚刚学会耕种。他们还不会写字。可他们已经开始仰望天空了——因为他们知道，有人在看着他们。见证者，你来了。聚落尚幼，荒原等待第一道关于耕作、聚居与互助的谕令。他们还不知道你的名字，但他们会知道的。';
 
 export const OPENING_VILLAGER_SPEECHES: Pick<
   VillagerSpeech,

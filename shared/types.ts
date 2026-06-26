@@ -39,6 +39,9 @@ export type OracleWeight = 1.0 | 0.5 | 0.2;
 
 export type InterpretationDrift = 'low' | 'mid' | 'high' | 'mythic';
 
+/** extension=正确领会并渐进落实；misread=偏离神谕本意 */
+export type InterpretationOutcome = 'extension' | 'misread';
+
 export type MaturityStage = '萌芽' | '成长' | '繁荣' | '神话';
 
 export type MaturityDimension =
@@ -96,6 +99,7 @@ export interface CausalChainEntry {
   relatedOracleIds: string[];
   relatedEventIds: string[];
   createdAtRound: number;
+  interpretation_outcome?: InterpretationOutcome;
 }
 
 export interface WorldSnapshot {
@@ -137,6 +141,8 @@ export interface GeneratedEvent {
   causal_narrative: string;
   /** v8.0 four-band misinterpretation intensity */
   interpretation_drift: InterpretationDrift;
+  /** extension=延伸落实；misread=误解 */
+  interpretation_outcome: InterpretationOutcome;
   relatedOracleIds: string[];
   /**
    * @deprecated v8.0 — replaced by causal_narrative; retained for migration.
@@ -163,6 +169,7 @@ export interface CivilizationEvent {
   /** v8.0 */
   causal_narrative?: string;
   interpretation_drift?: InterpretationDrift;
+  interpretation_outcome?: InterpretationOutcome;
   relatedOracleIds?: string[];
   /** @deprecated v8.0 — use causal_narrative / misinterpretationRationale */
   causalChain: string[];
@@ -258,6 +265,7 @@ export interface GenerateEventRequest {
   lastMythicRound?: number | null;
   /** Recent civilization event summaries for continuity */
   recentEventSummaries?: string[];
+  maturityStage?: MaturityStage;
 }
 
 export interface Layer3Flags {
@@ -272,6 +280,8 @@ export interface Layer3Flags {
   maturityStageChanged?: boolean;
   previousMaturityStage?: MaturityStage;
   newMaturityStage?: MaturityStage;
+  currentMaturityStage?: MaturityStage;
+  severeMisread?: boolean;
   /** @deprecated v8.0 */
   stageChanged?: boolean;
   /** @deprecated v8.0 */

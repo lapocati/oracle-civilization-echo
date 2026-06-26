@@ -4,7 +4,13 @@ const BRIDGE_TRANSITION_RE =
   /逐渐被解读为|被解读为|最终变成了|理解成了|被他们理解成了/;
 
 const CAUSAL_CONNECTOR_RE =
-  /他们|起初|后来|继而|于是|误以为|转而|渐渐|便|竟|从此|人们/;
+  /他们|人们|村落|长老|坊间|起初|后来|继而|于是|不料|竟|从此|渐渐|便|转而|最终|听闻|各执一词|分裂为|汇聚成|曲解|会错意|断章取义|穿凿附会|听岔|误以为/;
+
+const EXTENSION_CONNECTOR_RE =
+  /他们|人们|村落|长老|坊间|起初|后来|继而|于是|渐渐|从此|便|转而|最终|领会|效仿|添补|轮值|齐心|初成|汇聚成/;
+
+const MISREAD_CONNECTOR_RE =
+  /曲解|会错意|断章取义|穿凿附会|听岔|误以为|各执一词|断章|会错/;
 
 const ACADEMIC_BANNED = [
   '由于',
@@ -84,11 +90,21 @@ function countOracleTextMatches(text: string, oracleTexts: string[]): number {
   return count;
 }
 
+export function validateOutcomeConsistency(event: GeneratedEvent): void {
+  const outcome = event.interpretation_outcome ?? 'misread';
+  if (outcome === 'extension' && event.interpretation_drift !== 'low') {
+    throw new NarrativeValidationError(
+      'extension 事件的 interpretation_drift 必须为 low',
+    );
+  }
+}
+
 export function validateLayer2CausalNarratives(
   events: GeneratedEvent[],
   context: Layer2CausalValidationContext,
 ): void {
   for (const event of events) {
+    validateOutcomeConsistency(event);
     const narrative = event.causal_narrative?.trim() ?? '';
     if (!narrative) {
       throw new NarrativeValidationError('causal_narrative 为空');
@@ -109,9 +125,16 @@ export function validateLayer2CausalNarratives(
       }
     }
     if (!CAUSAL_CONNECTOR_RE.test(narrative)) {
-      throw new NarrativeValidationError(
-        'causal_narrative 缺少自然因果表述（如「他们」「继而」「于是」）',
-      );
+      const outcome = event.interpretation_outcome ?? 'misread';
+      const connectorRe =
+        outcome === 'extension' ? EXTENSION_CONNECTOR_RE : CAUSAL_CONNECTOR_RE;
+      if (!connectorRe.test(narrative)) {
+        throw new NarrativeValidationError(
+          outcome === 'extension'
+            ? 'causal_narrative 缺少延伸叙事表述（如「领会」「效仿」「渐渐」）'
+            : 'causal_narrative 缺少自然因果表述（如「他们」「继而」「于是」）',
+        );
+      }
     }
     if (!event.relatedOracleIds?.length) {
       throw new NarrativeValidationError('relatedOracleIds 为空');
@@ -159,14 +182,108 @@ export function buildLayer2CausalContext(
   return { allowedOracleIds, oracleTextsById };
 }
 
+function levenshteinRatio(a: string, b: string): number {
+  if (a === b) return 1;
+  const m = a.length;
+  const n = b.length;
+  if (m === 0 || n === 0) return 0;
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    Array(n + 1).fill(0),
+  );
+  for (let i = 0; i <= m; i++) dp[i]![0] = i;
+  for (let j = 0; j <= n; j++) dp[0]![j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i]![j] = Math.min(
+        dp[i - 1]![j]! + 1,
+        dp[i]![j - 1]! + 1,
+        dp[i - 1]![j - 1]! + cost,
+      );
+    }
+  }
+  const dist = dp[m]![n]!;
+  return 1 - dist / Math.max(m, n);
+}
+
+export function oracleMentionedInNarrative(
+  oracleText: string,
+  narrative: string,
+): boolean {
+  const o = oracleText.replace(/\s/g, '');
+  if (!o) return false;
+  if (o.length <= 2) return narrative.includes(o);
+  for (let len = Math.min(4, o.length); len >= 2; len--) {
+    for (let i = 0; i <= o.length - len; i++) {
+      if (narrative.includes(o.slice(i, i + len))) return true;
+    }
+  }
+  return false;
+}
+
+export function validateCurrentOracleReferenced(
+  event: GeneratedEvent,
+  currentSeedId: string,
+  oracleText: string,
+): void {
+  if (!event.relatedOracleIds.includes(currentSeedId)) {
+    throw new NarrativeValidationError(
+      'relatedOracleIds 必须包含本轮新神谕 id',
+    );
+  }
+  if (!oracleMentionedInNarrative(oracleText, event.causal_narrative)) {
+    throw new NarrativeValidationError(
+      'causal_narrative 须体现本轮新神谕的主题或措辞',
+    );
+  }
+}
+
+export function validateLayer2NoRepetition(
+  events: GeneratedEvent[],
+  recentChainTexts: string[],
+  recentSummaries: string[],
+): void {
+  const recentChains = recentChainTexts.slice(-3);
+  const summarySet = new Set(recentSummaries.map((s) => s.trim()));
+
+  for (const event of events) {
+    const summary = event.eventSummary.trim();
+    if (summarySet.has(summary)) {
+      throw new NarrativeValidationError(
+        'eventSummary 与近期事件摘要重复，须描述本轮新变化',
+      );
+    }
+
+    const narrative = event.causal_narrative.trim();
+    for (const prev of recentChains) {
+      const prevTrim = prev.trim();
+      if (!prevTrim) continue;
+      const prefixLen = Math.min(40, prevTrim.length, narrative.length);
+      if (
+        prefixLen >= 20 &&
+        narrative.slice(0, prefixLen) === prevTrim.slice(0, prefixLen)
+      ) {
+        throw new NarrativeValidationError(
+          'causal_narrative 与近期叙述开头重复，须只承接结局并写本轮新变化',
+        );
+      }
+      if (levenshteinRatio(narrative, prevTrim) > 0.7) {
+        throw new NarrativeValidationError(
+          'causal_narrative 与近期叙述过于相似，须写出本轮新事件',
+        );
+      }
+    }
+  }
+}
+
 export function driftBandToLegacyNumber(drift: InterpretationDrift): number {
   switch (drift) {
     case 'low':
-      return 0.15;
+      return 0.1;
     case 'mid':
-      return 0.45;
+      return 0.3;
     case 'high':
-      return 0.75;
+      return 0.55;
     case 'mythic':
       return 0.95;
   }

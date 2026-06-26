@@ -4,6 +4,7 @@ import type {
   HiddenState,
   HiddenStateKey,
   InterpretationDrift,
+  InterpretationOutcome,
   Layer2Response,
   Layer3Response,
   MaturityStage,
@@ -26,8 +27,15 @@ import {
   getDefaultTraitsForDimensions,
 } from '@shared/traitVocab.js';
 import {
-  driftBandToLegacyNumber,
-} from './narrativeValidation.js';
+  DRIFT_CAP_BY_MATURITY,
+  downgradeDriftToCap,
+  normalizeOutcome,
+} from '@shared/engine/driftByMaturity.js';
+import {
+  isLeakedOracleText,
+  isValidFreeOracleInput,
+} from '@shared/engine/oracleInput.js';
+import { driftBandToLegacyNumber } from './narrativeValidation.js';
 
 const oracleCategorySchema = z.enum([
   '生死观',
@@ -82,11 +90,13 @@ export const layer1OutputSchema = z.object({
 });
 
 const interpretationDriftSchema = z.enum(['low', 'mid', 'high', 'mythic']);
+const interpretationOutcomeSchema = z.enum(['extension', 'misread']);
 
 const layer2EventSchema = z.object({
   eventSummary: z.string().min(1).max(30),
   causal_narrative: z.string().min(1).max(150),
   misinterpretationRationale: z.string().min(1),
+  interpretation_outcome: interpretationOutcomeSchema.optional(),
   interpretation_drift: interpretationDriftSchema,
   relatedOracleIds: z.array(z.string()).min(1),
   isMythicEvent: z.boolean(),
@@ -205,6 +215,9 @@ function clamp01(n: number): number {
 
 export function parseLayer1Output(raw: unknown) {
   const parsed = layer1OutputSchema.parse(raw);
+  if (isLeakedOracleText(parsed.oracle_text)) {
+    throw new Error('oracle_text 含无效占位内容');
+  }
   return {
     ...parsed,
     intensity: clamp01(parsed.intensity),
@@ -214,6 +227,9 @@ export function parseLayer1Output(raw: unknown) {
 export interface ParseLayer2Context {
   roundNumber: number;
   lastMythicRound: number | null;
+  maturityStage: MaturityStage;
+  recentOutcomes?: InterpretationOutcome[];
+  currentOracleSeed?: OracleSeed;
 }
 
 function canUseMythic(roundNumber: number, lastMythicRound: number | null): boolean {
@@ -224,9 +240,12 @@ function canUseMythic(roundNumber: number, lastMythicRound: number | null): bool
 function normalizeLayer2Event(
   event: z.infer<typeof layer2EventSchema>,
   context: ParseLayer2Context,
+  priorOutcomesInBatch: InterpretationOutcome[],
 ): GeneratedEvent {
   let drift: InterpretationDrift = event.interpretation_drift;
   let isMythic = event.isMythicEvent;
+  let outcome: InterpretationOutcome =
+    event.interpretation_outcome ?? 'misread';
 
   if (drift === 'mythic' && !canUseMythic(context.roundNumber, context.lastMythicRound)) {
     console.warn(
@@ -235,6 +254,34 @@ function normalizeLayer2Event(
     drift = 'high';
     isMythic = false;
   }
+
+  const maturityCap = DRIFT_CAP_BY_MATURITY[context.maturityStage];
+  const capped = downgradeDriftToCap(drift, maturityCap);
+  if (capped !== drift) {
+    console.warn(
+      `[Layer2] drift ${drift} downgraded to ${capped} (maturity ${context.maturityStage})`,
+    );
+    drift = capped;
+    isMythic = false;
+  }
+
+  const recentOutcomes = [
+    ...(context.recentOutcomes ?? []),
+    ...priorOutcomesInBatch,
+  ];
+  const normalized = normalizeOutcome({
+    outcome,
+    drift,
+    causalNarrative: event.causal_narrative,
+    maturityStage: context.maturityStage,
+    recentOutcomes,
+    currentOracleSeed: context.currentOracleSeed,
+  });
+  if (normalized.flipped) {
+    console.warn(`[Layer2] outcome flipped: ${normalized.reason}`);
+  }
+  outcome = normalized.outcome;
+  drift = normalized.drift;
 
   if (drift === 'mythic') {
     isMythic = true;
@@ -246,6 +293,7 @@ function normalizeLayer2Event(
     eventSummary: event.eventSummary,
     causal_narrative: event.causal_narrative,
     misinterpretationRationale: event.misinterpretationRationale,
+    interpretation_outcome: outcome,
     interpretation_drift: drift,
     relatedOracleIds: event.relatedOracleIds,
     isMythicEvent: isMythic,
@@ -258,7 +306,12 @@ export function parseLayer2Output(
   context: ParseLayer2Context,
 ): Layer2Response {
   const parsed = layer2OutputSchema.parse(raw);
-  const events = parsed.events.map((e) => normalizeLayer2Event(e, context));
+  const priorOutcomes: InterpretationOutcome[] = [];
+  const events = parsed.events.map((e) => {
+    const normalized = normalizeLayer2Event(e, context, priorOutcomes);
+    priorOutcomes.push(normalized.interpretation_outcome);
+    return normalized;
+  });
   const primaryDrift = events[0]!.interpretation_drift;
   const isMythicRelease = events.some((e) => e.interpretation_drift === 'mythic');
 
@@ -329,13 +382,13 @@ export function buildPlaceholderLayer2Silence(
 ): Layer2Response {
   const anchor = activeWindow[activeWindow.length - 1];
   const relatedIds = anchor ? [anchor.id] : [];
-  const causal =
-    '他们先等了一季新谕，天空却始终沉默。继而有人宣称，神已把答案写在旧卷里，于是全村开始翻找古谕，越读越确信沉默即是许可。';
   const event: GeneratedEvent = {
-    eventSummary: '沉默被当作启示，古谕遭集体重读。',
-    causal_narrative: causal,
-    misinterpretationRationale: '无新谕时，文明对既有神谕过度发酵。',
-    interpretation_drift: 'mid',
+    eventSummary: '沉默间，村民自发轮值守田。',
+    causal_narrative:
+      '天空沉寂数日后，长老们召集青年按旧谕轮值田间。继而邻里效仿，添补了荒地的苗，渐渐稳住了一季的收成。',
+    misinterpretationRationale: '无新谕时，旧谕被延伸为互助生产的日常安排。',
+    interpretation_outcome: 'extension',
+    interpretation_drift: 'low',
     relatedOracleIds: relatedIds,
     isMythicEvent: false,
     memoryTreeNodes: [],
@@ -343,7 +396,7 @@ export function buildPlaceholderLayer2Silence(
   return {
     events: [event],
     delta: {},
-    interpretation_drift: driftBandToLegacyNumber('mid'),
+    interpretation_drift: driftBandToLegacyNumber('low'),
     isMythicRelease: false,
   };
 }
@@ -352,11 +405,12 @@ export function buildPlaceholderLayer2(
   activeWindow: OracleSeed[],
   currentSeed: OracleSeed,
 ): Layer2Response {
-  const causal = `他们先听见那句关于${currentSeed.value_anchor}的新谕，便把它当作日常律令。继而邻里各自补全未尽之意，于是村落里生出新的礼俗与争执。`;
+  const causal = `他们先听见那句关于${currentSeed.value_anchor}的新谕，便领会其意。继而邻里效仿，添补了未尽的劳作，于是村落里渐渐生出与此相关的礼俗与协作。`;
   const event: GeneratedEvent = {
-    eventSummary: `新谕被字面奉行，礼俗随之改写。`,
+    eventSummary: `新谕被领会落实，礼俗初成。`,
     causal_narrative: causal.slice(0, 150),
-    misinterpretationRationale: '神谕被字面理解并付诸日常实践。',
+    misinterpretationRationale: '神谕意图被正确延伸为可执行的日常实践。',
+    interpretation_outcome: 'extension',
     interpretation_drift: 'low',
     relatedOracleIds: [currentSeed.id],
     isMythicEvent: false,
@@ -453,10 +507,21 @@ export function buildPlaceholderLayer3(
   };
 }
 
-export const normalizeRequestSchema = z.object({
-  playerInput: z.string().min(1),
-  semanticOrigin: z.enum(['preset', 'freeform']).optional(),
-});
+export const normalizeRequestSchema = z
+  .object({
+    playerInput: z.string().min(1),
+    semanticOrigin: z.enum(['preset', 'freeform']).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const origin = data.semanticOrigin ?? 'freeform';
+    if (origin === 'freeform' && !isValidFreeOracleInput(data.playerInput)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          '自由神谕须为 1–9 字且含至少 2 个汉字，不能为纯符号或数字',
+      });
+    }
+  });
 
 export function buildPlaceholderLayer3Silence(
   roundNumber: number,
@@ -502,6 +567,7 @@ export const generateEventRequestSchema = z
     currentOracleSeed: z.any().optional(),
     roundNumber: z.number().int().min(1),
     isSilenceRound: z.boolean().optional(),
+    maturityStage: z.enum(['萌芽', '成长', '繁荣', '神话']).optional(),
   })
   .refine(
     (data) => data.isSilenceRound || data.currentOracleSeed != null,
@@ -549,6 +615,8 @@ export const generateNarrativeRequestSchema = z.object({
       .enum(['萌芽', '成长', '繁荣', '神话'])
       .optional(),
     newMaturityStage: z.enum(['萌芽', '成长', '繁荣', '神话']).optional(),
+    currentMaturityStage: z.enum(['萌芽', '成长', '繁荣', '神话']).optional(),
+    severeMisread: z.boolean().optional(),
     stageChanged: z.boolean().optional(),
     previousStage: z.string().optional(),
     newStage: z.string().optional(),

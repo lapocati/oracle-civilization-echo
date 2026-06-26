@@ -72,6 +72,7 @@ export {
   villagerSpeechesToAppearance,
   padEventsForLayer3,
   isMythicRound,
+  isSevereMisread,
   maxInterpretationDrift,
   getFixedPerspectives,
 } from './cycleHelpers';

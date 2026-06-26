@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { useGame } from '../context/GameContext';
+import {
+  FREEFORM_ORACLE_MAX_LENGTH,
+  isValidFreeOracleInput,
+} from '@shared/engine/oracleInput';
 import UiButton from './UiButton';
 import ProcessingIndicator from './ProcessingIndicator';
 import './OracleCardDrawer.css';
@@ -23,9 +27,10 @@ export default function OracleCardDrawer() {
 
   const isProcessing = cyclePhase === 'processing';
   const hasFreeText = freeTextInput.trim().length > 0;
+  const freeInputValid = !hasFreeText || isValidFreeOracleInput(freeTextInput);
   const hasCardSelection = Boolean(selectedChoice);
   const canConfirm =
-    !isProcessing && (Boolean(selectedChoice) || hasFreeText);
+    !isProcessing && (Boolean(selectedChoice) || (hasFreeText && freeInputValid));
   const inputActive = !selectedChoice && (inputFocused || hasFreeText);
 
   return (
@@ -96,10 +101,14 @@ export default function OracleCardDrawer() {
           className={[
             'oracle-card-drawer__input',
             inputActive ? 'oracle-card-drawer__input--active' : '',
+            hasFreeText && !freeInputValid
+              ? 'oracle-card-drawer__input--invalid'
+              : '',
           ]
             .filter(Boolean)
             .join(' ')}
-          placeholder="以文字施谕……"
+          placeholder="以文字施谕（不超过9字）……"
+          maxLength={FREEFORM_ORACLE_MAX_LENGTH}
           value={freeTextInput}
           onChange={(e) => setFreeTextInput(e.target.value)}
           onFocus={() => {

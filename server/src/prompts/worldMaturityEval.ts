@@ -18,7 +18,10 @@ const MATURITY_DIMS = [
 
 function formatEvents(events: GeneratedEvent[]): string {
   return events
-    .map((e, i) => `事件${i + 1}：${e.eventSummary}\n${e.causal_narrative}`)
+    .map(
+      (e, i) =>
+        `事件${i + 1}：${e.eventSummary} | outcome=${e.interpretation_outcome ?? 'misread'} | drift=${e.interpretation_drift}\n${e.causal_narrative}`,
+    )
     .join('\n\n');
 }
 
@@ -54,6 +57,9 @@ ${formatPreviousMaturity(input.previousMaturity)}
 【规则】
 - 每维 0–100 整数；overall 为五维加权平均（可四舍五入）
 - 相对上一轮单维变化通常 ≤8；首轮可从 5 附近起步
+- 建设型神谕 + low 误解时，经济生产、社会凝聚可较快上升（+2~+4 额外倾向）
+- interpretation_outcome=extension 时，相关维度可较快上升（+3~+5）
+- misread 在萌芽/成长阶段若叙事含生产恶化，不得大幅扣分，应视为可控波折
 - 不要输出 stage（系统根据 overall 映射）
 
 输出 JSON：

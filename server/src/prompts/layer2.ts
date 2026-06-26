@@ -1,5 +1,9 @@
 import { CAUSAL_CONTEXT_LIMIT } from '@shared/engine/config.js';
-import type { CausalChainEntry, OracleSeed } from '@shared/types.js';
+import {
+  buildMaturityDriftBlock,
+  buildMaturityOutcomeBlock,
+} from '@shared/engine/driftByMaturity.js';
+import type { CausalChainEntry, MaturityStage, OracleSeed } from '@shared/types.js';
 
 export interface Layer2PromptInput {
   activeOracleWindow: OracleSeed[];
@@ -8,6 +12,7 @@ export interface Layer2PromptInput {
   roundNumber: number;
   lastMythicRound: number | null;
   recentEventSummaries?: string[];
+  maturityStage: MaturityStage;
 }
 
 export interface Layer2SilencePromptInput extends Layer2PromptInput {
@@ -33,14 +38,23 @@ function formatOracleLibrary(library: OracleSeed[]): string {
     .join('\n');
 }
 
+function truncateChainText(text: string, maxLen = 30): string {
+  const t = text.trim();
+  return t.length <= maxLen ? t : `${t.slice(0, maxLen)}…`;
+}
+
 function formatCausalChain(chain: CausalChainEntry[]): string {
   const recent = chain.slice(-CAUSAL_CONTEXT_LIMIT);
   if (recent.length === 0) return '（尚无因果记录）';
   return recent
-    .map(
-      (e) =>
-        `第${e.createdAtRound}轮 | ids=${e.relatedOracleIds.join(',') || '—'} | ${e.chainText}`,
-    )
+    .map((e, idx) => {
+      const isLatest = idx === recent.length - 1;
+      const body = isLatest ? e.chainText : truncateChainText(e.chainText);
+      const outcomeTag = e.interpretation_outcome
+        ? ` | outcome=${e.interpretation_outcome}`
+        : '';
+      return `第${e.createdAtRound}轮 | ids=${e.relatedOracleIds.join(',') || '—'}${outcomeTag} | ${body}`;
+    })
     .join('\n');
 }
 
@@ -65,8 +79,9 @@ const OUTPUT_SCHEMA = `{
   "events": [
     {
       "eventSummary": "≤30字，系统认定已发生的事实",
-      "causal_narrative": "≤150字，女祭司口吻：点明涉及哪些神谕、先前何事、如何长出此事；用「他们先…继而…于是…」等自然因果，禁止学术词",
-      "misinterpretationRationale": "为何在神谕脉络下显得合理（20-60字）",
+      "causal_narrative": "≤150字，女祭司口吻：点明涉及哪些神谕、先前何事、如何长出此事；因果链清晰，禁止学术词",
+      "misinterpretationRationale": "解读逻辑说明（20-60字）：extension 写为何落实合理；misread 写为何误解显得合理",
+      "interpretation_outcome": "extension|misread",
       "interpretation_drift": "low|mid|high|mythic",
       "relatedOracleIds": ["槛位或神谕库中的真实 id"],
       "isMythicEvent": false
@@ -78,13 +93,46 @@ const CAUSAL_RULES = `【causal_narrative 硬性要求】
 - 你是女祭司，向见证者口述因果，不是复读神谕原文。
 - 必须写出可追踪的推导链：点出 1–3 条相关神谕（可用「那句关于…的谕」指代，禁止连续堆砌整句神谕原文）。
 - 每个转折要有逻辑支撑；允许文学化，但禁止空泛诗意。
-- 禁止「由于」「导致」「基于」「认知失调」等学术因果词；改用「他们先…继而…于是…」「误以为…转而…」。
+- 禁止「由于」「导致」「基于」「认知失调」等学术因果词。
 - 字数 ≤150（含标点）。
 
-【interpretation_drift 四档】
-- low：字面理解，偏差轻微
-- mid：断章取义或过度引申
-- high：强烈误读，引发明显冲突或仪式化行为
+【interpretation_outcome 双轨】
+- extension（延伸）：正确领会神谕意图，文明朝神谕方向渐进改善；可有小幅代价（占一点时间），但不得生产崩溃或不可逆恶化。
+- misread（误解）：偏离神谕本意；强度由 interpretation_drift 控制。
+
+【extension 叙事规则】
+- 神谕主题须被落实：邻里效仿、礼俗初成、耕作/聚居/互助的小步进展。
+- 用词：领会、效仿、添补、渐渐、自此、轮值、齐心、初成。
+- 禁止「听岔了」「不料」式灾难反转；禁止连番恶化收成/土地。
+- interpretation_drift 必须为 low。
+
+【misread 叙事规则】
+- 误解表述轮换：曲解、会错意、各自理解、断章取义、穿凿附会、听岔了、各执一词；禁止连续两轮使用「误以为」。
+- 后果须可控、可逆，尤其在萌芽/成长阶段。
+
+【句式多样化】
+- 开场从以下范例池中轮换选用（勿连续两轮相同开场）：村落里、长老们、新谕落下后、坊间、祭典前、河畔、田埂上、集市中、夜议时、晨光里。
+- 因果连接词可混用：继而、于是、不料、竟、渐渐、从此、转而、最终、分裂为、汇聚成。
+
+【反螺旋硬规则】
+- 若【近期因果链】已出现粮食短缺/土地板结/收成凋敝，本轮建设型神谕（生产/美德/聚居）优先 extension，叙事须写恢复尝试而非加深灾难。
+- 禁止连续 2 轮以上 misread 且均为生产恶化（除非神谕明显对立/对抗）。
+
+【反重复硬规则】
+- 禁止复制或改写上一轮 causal_narrative 的整段开头；仅用 ≤30 字概括上轮结局作起点。
+- eventSummary 必须与【近期事件摘要】任一条字面不同，且描述本轮新增变化。
+- 叙事结构：上轮结局（≤30字）→ 本轮新谕如何被接收 → 本轮新后果；不得只扩写旧段落。
+- 若本轮神谕与上轮主题相近，须写深化/反弹/新分支，禁止同义复述。
+
+【本轮新谕绑定（非沉默轮）】
+- relatedOracleIds 必须包含【本轮新神谕】的 id。
+- causal_narrative 必须有一段写清：本轮新谕如何被听见、施行或曲解（可与旧谕交互，但不可只写旧谕延续）。
+- 若新谕涉及建设/科技/美德等主题，事件须体现该主题被如何落实或误读。
+
+【interpretation_drift 四档（整体下调）】
+- low：忠实落实，几乎无偏差（extension 默认档）
+- mid：小幅断章取义，后果可控、可逆
+- high：明显误读与仪式化，但须有因果出口
 - mythic：误解凝结为神话/禁忌/创世叙事（须满足 mythic 间隔）
 
 【事件数量】
@@ -95,13 +143,16 @@ const CAUSAL_RULES = `【causal_narrative 硬性要求】
 【叙事一致性锁】
 所有事件必须可追溯到：本轮/槛位/库内神谕 + 近期因果链。禁止无关新设定、新人物、新世界观。`;
 
-export function buildLayer2Prompt(
-  input: Layer2PromptInput,
-  currentOracleSeed: OracleSeed,
-): string {
-  return `你是文明因果叙述者（女祭司口吻）。基于神谕槛位、神谕库与历史因果，生成本轮文明事件。
+const SILENCE_EXTRA = `【沉默轮补充】
+- causal_narrative 须体现「无新谕」如何被解读（等待、考验、遗弃、启示已足够等）。
+- relatedOracleIds 只引用槛位/库内真实 id；若无新谕，不要虚构 id。
+- 萌芽/成长阶段：沉默可产出 extension（自发整理旧谕、互助补种、轮值守田、聚居互助），不限于误读。`;
 
-【当前轮次】第 ${input.roundNumber} 轮
+function buildLayer2Body(
+  input: Layer2PromptInput,
+  extraBlocks: string,
+): string {
+  return `【当前轮次】第 ${input.roundNumber} 轮
 
 【神谕槛位（容量4，最新在最后）】
 ${formatOracleSlots(input.activeOracleWindow)}
@@ -109,53 +160,42 @@ ${formatOracleSlots(input.activeOracleWindow)}
 【神谕库（挤出槛位的历史神谕，含权重）】
 ${formatOracleLibrary(input.oracleLibrary)}
 
-【本轮新神谕】
-${formatOracleSeedLine(currentOracleSeed, '新谕')}
-
 【最近 ${CAUSAL_CONTEXT_LIMIT} 条因果叙述】
 ${formatCausalChain(input.causalChain)}
 
 【近期事件摘要】
 ${formatEventSummaries(input.recentEventSummaries)}
 
+${buildMaturityOutcomeBlock(input.maturityStage)}
+
+${buildMaturityDriftBlock(input.maturityStage)}
+
 ${mythicConstraintBlock(input.roundNumber, input.lastMythicRound)}
 
 ${CAUSAL_RULES}
+
+${extraBlocks}
 
 【输出要求】
 严格输出 JSON，不要额外文字：
 ${OUTPUT_SCHEMA}`;
 }
 
+export function buildLayer2Prompt(
+  input: Layer2PromptInput,
+  currentOracleSeed: OracleSeed,
+): string {
+  return `你是文明因果叙述者（女祭司口吻）。基于神谕槛位、神谕库与历史因果，生成本轮文明事件。
+
+${buildLayer2Body(input, `【本轮新神谕】
+${formatOracleSeedLine(currentOracleSeed, '新谕')}`)}`;
+}
+
 export function buildLayer2SilencePrompt(input: Layer2SilencePromptInput): string {
   return `你是文明因果叙述者（女祭司口吻）。
 
 【本轮特殊说明】
-见证者本轮沉默，未降下新神谕。请从槛位、神谕库与既有因果链推导：沉默本身如何被误读、发酵。
+见证者本轮沉默，未降下新神谕。请从槛位、神谕库与既有因果链推导：沉默本身如何被解读、发酵。
 
-【当前轮次】第 ${input.roundNumber} 轮
-
-【神谕槛位（最近4条，最新在最后）】
-${formatOracleSlots(input.activeOracleWindow)}
-
-【神谕库】
-${formatOracleLibrary(input.oracleLibrary)}
-
-【最近 ${CAUSAL_CONTEXT_LIMIT} 条因果叙述】
-${formatCausalChain(input.causalChain)}
-
-【近期事件摘要】
-${formatEventSummaries(input.recentEventSummaries)}
-
-${mythicConstraintBlock(input.roundNumber, input.lastMythicRound)}
-
-${CAUSAL_RULES}
-
-【沉默轮补充】
-- causal_narrative 须体现「无新谕」如何被解读（等待、考验、遗弃、启示已足够等）。
-- relatedOracleIds 只引用槛位/库内真实 id；若无新谕，不要虚构 id。
-
-【输出要求】
-严格输出 JSON，不要额外文字：
-${OUTPUT_SCHEMA}`;
+${buildLayer2Body(input, SILENCE_EXTRA)}`;
 }

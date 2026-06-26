@@ -27,6 +27,8 @@ export function buildLayer1Prompt(playerInput: string): string {
 
 【关键约束】
 1. 禁止在标准化过程中改变玩家的核心意图。
-2. 如果玩家输入过于模糊，intensity 不超过 0.5。
-3. 如果玩家输入带有明显的结果性质，interpretation_scope 仍应设为 worldview 或 behavior。`;
+2. 如果玩家输入过于模糊、无明确语义（如单个标点、纯数字、无意义重复字符），不要输出 JSON，改为输出：{"error":"invalid_input"}
+3. 如果玩家输入过于模糊但有部分语义，intensity 不超过 0.5。
+4. 如果玩家输入带有明显的结果性质，interpretation_scope 仍应设为 worldview 或 behavior。
+5. oracle_text 禁止输出提示词占位语（如「标准化后的神谕文本」等元描述）。`;
 }

@@ -41,10 +41,10 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('\n=== Layer 1: normalize ===');
+  console.log('\n=== Layer 1: normalize (休耕轮作) ===');
   const l1 = await post<{ ok: boolean; data: Record<string, unknown> }>(
     '/api/oracle/normalize',
-    { playerInput: '死亡应该被遗忘', semanticOrigin: 'freeform' },
+    { playerInput: '休耕轮作以滋养土地', semanticOrigin: 'freeform' },
   );
   const seed = l1.data;
   console.log('OracleSeed id:', seed.id, '| text:', seed.oracle_text);
@@ -57,6 +57,7 @@ async function main() {
         eventSummary: string;
         causal_narrative: string;
         interpretation_drift: string;
+        interpretation_outcome: string;
         relatedOracleIds: string[];
       }>;
     };
@@ -67,14 +68,22 @@ async function main() {
     lastMythicRound: null,
     roundNumber: 1,
     currentOracleSeed: seed,
+    maturityStage: '萌芽',
   });
   const events = l2.data.events;
   console.log('Events count:', events.length);
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
     console.log(`  Event ${i + 1} summary:`, e.eventSummary);
+    console.log(`  interpretation_outcome:`, e.interpretation_outcome);
     console.log(`  interpretation_drift:`, e.interpretation_drift);
     console.log(`  causal_narrative (${e.causal_narrative.length}字):`, e.causal_narrative);
+  }
+
+  if (events[0]!.interpretation_outcome !== 'extension') {
+    console.warn(
+      'WARN: 萌芽阶段休耕轮作未产出 extension，请检查 Layer2 提示词或归一化逻辑',
+    );
   }
 
   const eventIds = events.map((_, i) => `evt-smoke-${i + 1}`);
@@ -99,6 +108,7 @@ async function main() {
         relatedOracleIds: primaryEvent.relatedOracleIds,
         relatedEventIds: [eventIds[0]!],
         createdAtRound: 1,
+        interpretation_outcome: primaryEvent.interpretation_outcome,
       },
     ],
     roundNumber: 1,

@@ -9,6 +9,10 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['shared/**/*.test.ts', 'src/**/*.test.ts'],
+    include: [
+      'shared/**/*.test.ts',
+      'src/**/*.test.ts',
+      'server/src/**/*.test.ts',
+    ],
   },
 });

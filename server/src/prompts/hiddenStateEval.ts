@@ -12,7 +12,7 @@ function formatEvents(events: GeneratedEvent[]): string {
   return events
     .map(
       (e, i) =>
-        `事件${i + 1}：${e.eventSummary} | drift=${e.interpretation_drift}\n${e.causal_narrative}`,
+        `事件${i + 1}：${e.eventSummary} | outcome=${e.interpretation_outcome ?? 'misread'} | drift=${e.interpretation_drift}\n${e.causal_narrative}`,
     )
     .join('\n\n');
 }
@@ -43,6 +43,7 @@ ${formatPreviousState(input.previousHiddenState)}
 - 每个维度输出 0–100 整数
 - 相对上一轮可有 ±15 以内合理波动
 - 必须与世界画像和本轮因果叙述一致
+- interpretation_outcome=extension 时，倾向与神谕 value_anchor 方向一致微调
 - 不要输出 drift_pressure
 
 输出 JSON：
