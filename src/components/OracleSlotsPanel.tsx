@@ -31,7 +31,6 @@ export default function OracleSlotsPanel() {
               <span className="oracle-slots-panel__sigil" aria-hidden="true">
                 ✶
               </span>
-              <span className="oracle-slots-panel__brand font-title">神谕</span>
               <span className="oracle-slots-panel__label">
                 {seed.oracle_text}
               </span>

@@ -4,9 +4,10 @@
   left: 0;
   right: 0;
   bottom: 0.5rem;
-  z-index: 5;
-  background: rgba(8, 8, 8, 0.75);
+  z-index: 11;
+  background: rgba(8, 8, 8, 0.85);
   border-radius: var(--radius-panel);
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
   pointer-events: auto;
   overflow: hidden;
 }
@@ -22,7 +23,7 @@
 
 .oracle-chat-log__msg {
   font-family: var(--font-body);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   line-height: 1.45;
   max-width: 90%;
 }
@@ -40,7 +41,7 @@
 
 .oracle-chat-log__role {
   display: block;
-  font-size: 0.55rem;
+  font-size: 0.6rem;
   color: var(--color-text-muted);
   margin-bottom: 0.15rem;
   letter-spacing: 0.08em;

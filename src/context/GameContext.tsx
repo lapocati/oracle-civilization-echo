@@ -164,6 +164,7 @@ export interface GameContextValue {
   openCasting: () => void;
   closeCasting: () => void;
   selectChoice: (choice: PlayerChoice) => void;
+  clearChoiceForFreeInput: () => void;
   setFreeTextInput: (text: string) => void;
   confirmOracleChoice: () => void;
   openStatusPanel: () => void;
@@ -394,6 +395,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const selectChoice = useCallback((choice: PlayerChoice) => {
     setSelectedChoice(choice);
     setFreeTextInput('');
+  }, []);
+
+  const clearChoiceForFreeInput = useCallback(() => {
+    setSelectedChoice(null);
   }, []);
 
   const handleFreeTextInput = useCallback((text: string) => {
@@ -892,6 +897,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openCasting,
       closeCasting,
       selectChoice,
+      clearChoiceForFreeInput,
       setFreeTextInput: handleFreeTextInput,
       confirmOracleChoice,
       openStatusPanel,
@@ -929,6 +935,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       openCasting,
       closeCasting,
       selectChoice,
+      clearChoiceForFreeInput,
       handleFreeTextInput,
       confirmOracleChoice,
       openStatusPanel,

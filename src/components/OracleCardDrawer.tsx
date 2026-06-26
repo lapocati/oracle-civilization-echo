@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useGame } from '../context/GameContext';
 import UiButton from './UiButton';
 import ProcessingIndicator from './ProcessingIndicator';
@@ -11,16 +12,21 @@ export default function OracleCardDrawer() {
     selectedChoice,
     freeTextInput,
     selectChoice,
+    clearChoiceForFreeInput,
     setFreeTextInput,
     confirmOracleChoice,
   } = useGame();
 
   if (mainView !== 'casting') return null;
 
+  const [inputFocused, setInputFocused] = useState(false);
+
   const isProcessing = cyclePhase === 'processing';
   const hasFreeText = freeTextInput.trim().length > 0;
+  const hasCardSelection = Boolean(selectedChoice);
   const canConfirm =
     !isProcessing && (Boolean(selectedChoice) || hasFreeText);
+  const inputActive = !selectedChoice && (inputFocused || hasFreeText);
 
   return (
     <section
@@ -40,6 +46,9 @@ export default function OracleCardDrawer() {
                   'oracle-card-drawer__card',
                   'gold-frame-card',
                   selected ? 'gold-frame-card--selected' : '',
+                  hasCardSelection && !selected
+                    ? 'oracle-card-drawer__card--dimmed'
+                    : '',
                   isProcessing ? 'gold-frame-card--disabled' : '',
                 ]
                   .filter(Boolean)
@@ -60,6 +69,9 @@ export default function OracleCardDrawer() {
               'oracle-card-drawer__card--silence',
               'gold-frame-card',
               selectedChoice === 'silence' ? 'gold-frame-card--selected' : '',
+              hasCardSelection && selectedChoice !== 'silence'
+                ? 'oracle-card-drawer__card--dimmed'
+                : '',
               isProcessing ? 'gold-frame-card--disabled' : '',
             ]
               .filter(Boolean)
@@ -81,11 +93,21 @@ export default function OracleCardDrawer() {
       <div className="oracle-card-drawer__input-row">
         <input
           type="text"
-          className="oracle-card-drawer__input"
+          className={[
+            'oracle-card-drawer__input',
+            inputActive ? 'oracle-card-drawer__input--active' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           placeholder="以文字施谕……"
           value={freeTextInput}
           onChange={(e) => setFreeTextInput(e.target.value)}
-          disabled={isProcessing || Boolean(selectedChoice)}
+          onFocus={() => {
+            clearChoiceForFreeInput();
+            setInputFocused(true);
+          }}
+          onBlur={() => setInputFocused(false)}
+          disabled={isProcessing}
         />
       </div>
     </section>

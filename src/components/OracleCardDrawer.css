@@ -29,8 +29,10 @@
   transition: var(--transition-default);
 }
 
-.oracle-card-drawer__input:focus {
+.oracle-card-drawer__input:focus,
+.oracle-card-drawer__input--active {
   border-color: var(--color-gold-primary);
+  box-shadow: 0 0 8px var(--color-gold-glow);
 }
 
 .oracle-card-drawer__input:disabled {
@@ -97,6 +99,15 @@
 .oracle-card-drawer__card-text {
   position: relative;
   z-index: 1;
+}
+
+.gold-frame-card--selected .oracle-card-drawer__card-text {
+  color: var(--color-gold-primary);
+}
+
+.oracle-card-drawer__card--dimmed {
+  opacity: 0.55;
+  transition: var(--transition-default);
 }
 
 .oracle-card-drawer__card-hint {
