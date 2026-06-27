@@ -11,7 +11,7 @@ alwaysApply: true
 ## 必须遵守
 
 1. **颜色**：只使用 `UI_ART_BIBLE.md` §2.1 中定义的 Token（`bg-void`、`gold-primary`、`text-body`、`text-muted`、`danger-decline` 及辅助色）。禁止引入文档外色值。
-2. **字体**：标题用 Cinzel，正文/UI 用 Inter，编年史用 Cormorant Garamond。禁止替换为其他字体。
+2. **字体**：标题用 Cinzel，正文/UI 用 Inter，编年史用 Cormorant Garamond，神谕谕文用 Noto Serif SC（`--font-oracle`）。禁止替换为文档外字体。
 3. **布局**：Oracle 区永远固定右侧 30%。主内容行水平比例为 20% | 50% | 30%。
 4. **风格**：边框 `1px rgba(255,255,255,0.08)`，圆角 `12px`，默认过渡 `1s ease`。禁止 bounce、scale 弹跳、渐变按钮、玻璃拟态、高饱和色、蓝紫赛博风、萌系粉色。
 5. **资产**：新 UI 元素先查 `UI_ART_BIBLE.md` §2.5 Asset Backlog 与 `assets/README.md`，优先使用已有资产路径。

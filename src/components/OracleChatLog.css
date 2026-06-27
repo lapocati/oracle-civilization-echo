@@ -22,8 +22,10 @@
 }
 
 .oracle-chat-log__msg {
-  font-family: var(--font-body);
+  font-family: var(--font-oracle);
   font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
   line-height: 1.45;
   max-width: 90%;
 }

@@ -35,17 +35,7 @@ export default function OracleSlotsPanel() {
                 {seed.oracle_text}
               </span>
             </>
-          ) : (
-            <>
-              <span className="oracle-slots-panel__sigil" aria-hidden="true">
-                ◇
-              </span>
-              <span className="oracle-slots-panel__brand font-title">空槛</span>
-              <span className="oracle-slots-panel__label oracle-slots-panel__label--muted">
-                —
-              </span>
-            </>
-          )}
+          ) : null}
         </div>
       ))}
     </footer>

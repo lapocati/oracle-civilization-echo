@@ -96,28 +96,30 @@ export default function OracleCardDrawer() {
         </UiButton>
       </div>
       <div className="oracle-card-drawer__input-row">
-        <input
-          type="text"
+        <div
           className={[
-            'oracle-card-drawer__input',
-            inputActive ? 'oracle-card-drawer__input--active' : '',
-            hasFreeText && !freeInputValid
-              ? 'oracle-card-drawer__input--invalid'
-              : '',
+            'gold-frame-field',
+            inputActive ? 'gold-frame-field--active' : '',
+            hasFreeText && !freeInputValid ? 'gold-frame-field--invalid' : '',
           ]
             .filter(Boolean)
             .join(' ')}
-          placeholder="以文字施谕（不超过9字）……"
-          maxLength={FREEFORM_ORACLE_MAX_LENGTH}
-          value={freeTextInput}
-          onChange={(e) => setFreeTextInput(e.target.value)}
-          onFocus={() => {
-            clearChoiceForFreeInput();
-            setInputFocused(true);
-          }}
-          onBlur={() => setInputFocused(false)}
-          disabled={isProcessing}
-        />
+        >
+          <input
+            type="text"
+            className="oracle-card-drawer__input"
+            placeholder="以文字施谕（不超过9字）……"
+            maxLength={FREEFORM_ORACLE_MAX_LENGTH}
+            value={freeTextInput}
+            onChange={(e) => setFreeTextInput(e.target.value)}
+            onFocus={() => {
+              clearChoiceForFreeInput();
+              setInputFocused(true);
+            }}
+            onBlur={() => setInputFocused(false)}
+            disabled={isProcessing}
+          />
+        </div>
       </div>
     </section>
   );

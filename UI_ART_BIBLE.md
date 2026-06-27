@@ -1,6 +1,6 @@
 # UI Art Bible — Part 1: Foundations
 
-> 《最后的神（The Last God）》视觉语言规范（第一部分）
+> 《Oracle：文明回声》视觉语言规范（第一部分）
 >
 > 版本：Part 1 — Foundations（配色 / 字体 / 风格 / 布局 / 资产）
 >
@@ -70,13 +70,14 @@ Step 1 已锁定 Oracle（神明）具象形象。所有配色、线条、符文
 
 ## 2.2 字体
 
-先不折腾。固定三字体，均来自 Google Fonts。
+固定四字体，均来自 Google Fonts。
 
 | 层级 | 字体 | Google Fonts | 用途 | 示例 |
 |---|---|---|---|---|
-| 标题 / 品牌 | **Cinzel** | `Cinzel` | 页面标题、章节名、结局名 | `THE LAST GOD` |
-| 正文 / UI | **Inter** | `Inter` | 按钮、状态条、神谕槽、气泡、说明 | 回合提示、卡牌文案 |
+| 标题 / 品牌 | **Cinzel** | `Cinzel` | 页面标题、章节名、结局名 | `ORACLE` / `文明回声` |
+| 正文 / UI | **Inter** | `Inter` | 按钮、状态条、角色台词、说明 | 回合提示、状态说明 |
 | 编年史 | **Cormorant Garamond** | `Cormorant Garamond` | 每回合历史、终局编年史 | 「第五个纪元，文明在内耗中失去了往日的秩序。」 |
+| 神谕谕文 | **Noto Serif SC** | `Noto Serif SC` | 神谕槛位、卡牌、自由输入、Oracle 气泡/聊天谕文 | 「秩序将渗入日常」 |
 
 ### 排版参数
 
@@ -86,11 +87,12 @@ Step 1 已锁定 Oracle（神明）具象形象。所有配色、线条、符文
 | Inter 正文 | 400 | 14–16px | 1.5 | 默认 | — |
 | Inter UI 小字 | 400 | 12px | 1.4 | 默认 | 次要说明 |
 | Cormorant 编年史 | 300–400 | 18–22px | 1.6 | 默认 | italic 可选，古书感 |
+| Noto Serif SC 神谕 | 400–500 | 12–14px | 1.45 | `0.06em` | 石碑刻感；filled 槛位可用 500 |
 
 ### Google Fonts 引入参考（开发阶段使用）
 
 ```
-https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Inter:wght@400&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,400&display=swap
+https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Inter:wght@400&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,400&family=Noto+Serif+SC:wght@400;500&display=swap
 ```
 
 ---
@@ -248,6 +250,7 @@ https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Inter:wght@4
   --font-title: 'Cinzel', serif;
   --font-body: 'Inter', sans-serif;
   --font-chronicle: 'Cormorant Garamond', serif;
+  --font-oracle: 'Noto Serif SC', serif;
 
   /* Layout */
   --radius-sm: 12px;

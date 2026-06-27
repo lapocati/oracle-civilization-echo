@@ -1,36 +1,264 @@
 .title-screen {
+  position: relative;
   height: 100vh;
   width: 100vw;
-  display: flex;
+  display: grid;
+  grid-template-columns: 55fr 1px 45fr;
   align-items: center;
+  background: var(--color-bg-void);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity var(--transition-default);
+}
+
+.title-screen--exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title-screen__portrait {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
   justify-content: center;
-  background: var(--bg-atmosphere);
+  height: 100%;
+  padding: 2vh 2vw 0;
+  overflow: hidden;
+}
+
+.title-screen__halo {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  width: min(42vw, 28rem);
+  height: min(42vw, 28rem);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--color-gold-glow) 0%,
+    transparent 68%
+  );
+  pointer-events: none;
+  animation: title-halo-breathe 6s ease-in-out infinite;
+}
+
+.title-screen__portrait-img {
+  position: relative;
+  z-index: 1;
+  max-height: 92vh;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.title-screen__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, transparent 55%, var(--color-bg-void) 100%),
+    linear-gradient(to top, var(--color-bg-void) 0%, transparent 18%),
+    linear-gradient(to bottom, var(--color-bg-void) 0%, transparent 12%),
+    linear-gradient(to left, var(--color-bg-void) 0%, transparent 8%);
+}
+
+.title-screen__divider {
+  position: relative;
+  align-self: stretch;
+  width: 1px;
+  background: var(--color-border-subtle);
+}
+
+.title-screen__sigil {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid var(--color-gold-primary);
+  opacity: 0.6;
 }
 
 .title-screen__content {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  text-align: center;
-  padding: 2rem;
+  align-items: flex-start;
+  gap: 1.25rem;
+  padding: clamp(2rem, 5vw, 4rem);
+  padding-left: clamp(1.5rem, 4vw, 3rem);
 }
 
-.title-screen__brand {
-  font-size: clamp(1.8rem, 4vw, 2.5rem);
+.title-screen__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.title-screen__brand-en {
+  font-size: clamp(1.6rem, 3.5vw, 2.25rem);
   color: var(--color-gold-primary);
   letter-spacing: 0.18em;
 }
 
-.title-screen__subtitle {
-  font-size: 1.25rem;
-  color: var(--color-text-body);
-  letter-spacing: 0.2em;
+.title-screen__brand-zh {
+  font-weight: 300;
+  font-size: clamp(1.25rem, 2.6vw, 1.65rem);
+  color: var(--color-gold-primary);
+  letter-spacing: 0.38em;
+  text-transform: none;
+  text-shadow: 0 0 24px var(--color-gold-glow);
 }
 
-.title-screen__desc {
+.title-screen__cta .altar-oracle-button__label {
   font-size: 0.9rem;
+}
+
+.title-screen__cta .altar-oracle-button__line {
+  min-width: 8.5rem;
+}
+
+.title-screen__tagline {
+  font-size: clamp(1rem, 1.8vw, 1.2rem);
+  font-style: italic;
   color: var(--color-text-muted);
-  max-width: 20rem;
-  margin-bottom: 0.5rem;
+  max-width: 22rem;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.title-screen__runes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.title-screen__rune {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border: 1px solid var(--color-gold-primary);
+  opacity: 0.2;
+  animation: title-rune-drift 14s ease-in-out infinite;
+}
+
+.title-screen__rune--1 {
+  top: 18%;
+  left: 12%;
+  animation-delay: 0s;
+}
+
+.title-screen__rune--2 {
+  top: 32%;
+  left: 68%;
+  width: 5px;
+  height: 5px;
+  animation-delay: -3s;
+}
+
+.title-screen__rune--3 {
+  top: 58%;
+  left: 22%;
+  animation-delay: -6s;
+}
+
+.title-screen__rune--4 {
+  top: 72%;
+  left: 78%;
+  animation-delay: -9s;
+}
+
+.title-screen__rune--5 {
+  top: 44%;
+  left: 48%;
+  width: 3px;
+  height: 3px;
+  animation-delay: -11s;
+}
+
+@keyframes title-halo-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes title-rune-drift {
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.28;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-screen__halo,
+  .title-screen__rune {
+    animation: none;
+  }
+
+  .title-screen__halo {
+    opacity: 0.7;
+  }
+
+  .title-screen__rune {
+    opacity: 0.18;
+  }
+}
+
+@media (max-width: 900px) {
+  .title-screen {
+    grid-template-columns: 1fr;
+    grid-template-rows: 50vh 1px auto;
+    align-items: stretch;
+  }
+
+  .title-screen__portrait {
+    padding: 1vh 4vw 0;
+  }
+
+  .title-screen__portrait-img {
+    max-height: 48vh;
+  }
+
+  .title-screen__vignette {
+    background:
+      linear-gradient(to bottom, transparent 60%, var(--color-bg-void) 100%),
+      linear-gradient(to top, var(--color-bg-void) 0%, transparent 10%);
+  }
+
+  .title-screen__divider {
+    width: 100%;
+    height: 1px;
+    align-self: auto;
+  }
+
+  .title-screen__sigil {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
+  .title-screen__content {
+    align-items: center;
+    text-align: center;
+    padding: 1.5rem 2rem 2.5rem;
+  }
+
+  .title-screen__tagline {
+    max-width: 18rem;
+  }
 }

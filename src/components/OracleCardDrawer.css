@@ -13,26 +13,31 @@
 }
 
 .oracle-card-drawer__input-row {
-  padding: 0 1rem 0.5rem;
+  padding: 0.5rem 1rem 0.5rem;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .oracle-card-drawer__input {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  font-family: var(--font-body);
-  font-size: 0.8rem;
+  font-family: var(--font-oracle);
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
   color: var(--color-text-body);
-  background: var(--color-bg-void);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-panel);
-  padding: 0.5rem 0.75rem;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0.6rem 0.85rem;
   outline: none;
   transition: var(--transition-default);
 }
 
-.oracle-card-drawer__input:focus,
-.oracle-card-drawer__input--active {
-  border-color: var(--color-gold-primary);
-  box-shadow: 0 0 8px var(--color-gold-glow);
+.oracle-card-drawer__input::placeholder {
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
 }
 
 .oracle-card-drawer__input:disabled {
@@ -85,9 +90,11 @@
   padding: 0.5rem;
   cursor: pointer;
   color: var(--color-text-body);
-  font-family: var(--font-body);
+  font-family: var(--font-oracle);
   font-size: 0.8rem;
-  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
   text-align: center;
   transition: var(--transition-default);
 }

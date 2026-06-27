@@ -58,12 +58,19 @@
   pointer-events: none;
 }
 
-.altar-oracle-button:hover .altar-oracle-button__line {
+.altar-oracle-button:hover:not(:disabled) .altar-oracle-button__line {
   opacity: 0.9;
 }
 
-.altar-oracle-button:hover .altar-oracle-button__label {
+.altar-oracle-button:hover:not(:disabled) .altar-oracle-button__label {
   color: var(--color-gold-primary);
+}
+
+.altar-oracle-button--disabled,
+.altar-oracle-button:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
 }
 
 .altar-oracle-button--stamping .altar-oracle-button__label {
