@@ -39,9 +39,70 @@
 }
 
 .world-panel__event-line {
+  display: flex;
+  align-items: stretch;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.world-panel__event-line-stroke {
+  flex-shrink: 0;
+  width: 1px;
+  margin-top: 0.15rem;
+  background: var(--color-gold-primary);
+  opacity: 0;
+  transform: scaleY(0);
+  transform-origin: top;
+  animation: event-stroke-reveal 1.8s ease forwards;
+  animation-delay: calc(var(--stagger, 0) * 0.5s);
+}
+
+.world-panel__event-line-text {
+  flex: 1;
   font-size: clamp(0.95rem, 1.4vw, 1.15rem);
   color: var(--color-text-body);
   line-height: 1.6;
-  margin: 0;
   text-shadow: 0 2px 16px rgba(8, 8, 8, 0.8);
+  opacity: 0;
+  transform: translateY(0.5rem);
+  animation: event-text-emerge 2.2s ease forwards;
+  animation-delay: calc(var(--stagger, 0) * 0.5s + 0.25s);
+}
+
+@keyframes event-stroke-reveal {
+  from {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 0.7;
+  }
+}
+
+@keyframes event-text-emerge {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-panel__event-line-text {
+    transform: none;
+    animation-name: event-text-emerge-reduced;
+  }
+}
+
+@keyframes event-text-emerge-reduced {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

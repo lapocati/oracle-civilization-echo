@@ -33,15 +33,24 @@
   text-overflow: ellipsis;
 }
 
-.chronicle-panel--reveal {
-  animation: chronicle-fade 1s ease;
+.chronicle-panel__cursor {
+  color: var(--color-gold-primary);
+  font-style: normal;
+  animation: chronicle-cursor-blink 1s ease infinite;
 }
 
-@keyframes chronicle-fade {
-  from {
-    opacity: 0;
-  }
-  to {
+@keyframes chronicle-cursor-blink {
+  0%,
+  100% {
     opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chronicle-panel__cursor {
+    display: none;
   }
 }

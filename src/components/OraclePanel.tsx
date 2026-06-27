@@ -12,7 +12,7 @@ function hideBrokenImage(event: React.SyntheticEvent<HTMLImageElement>) {
 }
 
 export default function OraclePanel() {
-  const { oracleVisualState, showDimOverlay } = useGame();
+  const { oracleVisualState, isCastingVisible } = useGame();
   const panelRef = useRef<HTMLElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -58,7 +58,7 @@ export default function OraclePanel() {
         'oracle-panel',
         'border-subtle',
         `oracle-panel--${oracleVisualState}`,
-        showDimOverlay ? 'oracle-panel--spotlight' : '',
+        isCastingVisible ? 'oracle-panel--spotlight' : '',
       ]
         .filter(Boolean)
         .join(' ')}

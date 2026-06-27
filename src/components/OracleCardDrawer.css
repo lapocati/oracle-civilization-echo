@@ -1,15 +1,33 @@
 .oracle-card-drawer {
-  flex-shrink: 0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--layout-slots) + var(--layout-screen-inset));
+  z-index: 13;
   background: var(--color-bg-void);
   border-left: none;
   border-right: none;
-  transition: var(--transition-default);
-  z-index: 12;
-  position: relative;
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+  transition:
+    transform var(--transition-default),
+    opacity var(--transition-default);
+  will-change: transform, opacity;
+}
+
+.oracle-card-drawer--open {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.oracle-card-drawer--inactive {
+  pointer-events: none;
 }
 
 .oracle-card-drawer--expanded {
-  min-height: 16vh;
+  min-height: 0;
 }
 
 .oracle-card-drawer__input-row {
@@ -126,4 +144,18 @@
 
 .oracle-card-drawer__card--silence {
   flex: 0.7;
+}
+
+.oracle-card-drawer__card--revealed {
+  animation: casting-card-fade 1s ease backwards;
+  animation-delay: calc(var(--card-i, 0) * 0.08s);
+}
+
+@keyframes casting-card-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

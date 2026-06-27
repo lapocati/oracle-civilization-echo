@@ -3,4 +3,12 @@
   right: 1.25rem;
   bottom: calc(var(--layout-slots) + 1rem);
   z-index: 15;
+  opacity: 1;
+  transition: opacity var(--transition-default);
+  pointer-events: auto;
+}
+
+.cast-oracle-cta--hidden {
+  opacity: 0;
+  pointer-events: none;
 }

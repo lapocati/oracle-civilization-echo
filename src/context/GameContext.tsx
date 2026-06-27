@@ -68,9 +68,13 @@ import {
   type OracleVisualState,
   type PlayerChoice,
 } from '../game';
+import {
+  getCastingTransitionMs,
+} from '../constants/castingTransition';
 
 export type AppScreen = 'title' | 'game';
 export type MainView = 'idle' | 'casting';
+export type CastingUi = 'closed' | 'opening' | 'open' | 'closing';
 export type CyclePhase = 'opening' | 'awaiting_oracle' | 'processing';
 
 export type ChatRole = 'oracle' | 'player';
@@ -164,6 +168,9 @@ export type StatusPanelView = WorldStatePanelSnapshot & {
 export interface GameContextValue {
   screen: AppScreen;
   mainView: MainView;
+  castingUi: CastingUi;
+  isCastingVisible: boolean;
+  isCastingActive: boolean;
   cyclePhase: CyclePhase;
   roundNumber: number;
   processingMessage: string;
@@ -225,7 +232,7 @@ function emptyStatusSnapshot(): StatusPanelView {
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<AppScreen>('title');
-  const [mainView, setMainView] = useState<MainView>('idle');
+  const [castingUi, setCastingUi] = useState<CastingUi>('closed');
   const [cyclePhase, setCyclePhase] = useState<CyclePhase>('opening');
   const [roundNumber, setRoundNumber] = useState(0);
   const [processingMessage, setProcessingMessage] = useState('');
@@ -280,10 +287,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const processingRef = useRef(false);
   const pendingOpeningRef = useRef(false);
+  const castingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showDimOverlay = mainView === 'casting';
-  const drawerExpanded = mainView === 'casting';
+  const clearCastingTimer = useCallback(() => {
+    if (castingTimerRef.current) {
+      clearTimeout(castingTimerRef.current);
+      castingTimerRef.current = null;
+    }
+  }, []);
+
+  const isCastingVisible = castingUi !== 'closed';
+  const isCastingActive = castingUi === 'open';
+  const mainView: MainView = isCastingVisible ? 'casting' : 'idle';
+  const showDimOverlay = isCastingVisible;
+  const drawerExpanded =
+    castingUi === 'opening' || castingUi === 'open' || castingUi === 'closing';
   const isProcessing = cyclePhase === 'processing';
+
+  useEffect(() => () => clearCastingTimer(), [clearCastingTimer]);
 
   const appendChat = useCallback(
     (role: ChatRole, text: string, atCycle: number) => {
@@ -300,7 +321,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     pendingOpeningRef.current = false;
     chatIdCounter = 0;
     resetSeedCounter();
-    setMainView('idle');
+    clearCastingTimer();
+    setCastingUi('closed');
     setCyclePhase('opening');
     setRoundNumber(0);
     setProcessingMessage('');
@@ -330,7 +352,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setConsecutiveSilenceCount(0);
     setLastSceneGuideRound(0);
     setHadMythicLastRound(false);
-  }, []);
+  }, [clearCastingTimer]);
+
+  const beginCloseCasting = useCallback(
+    (options?: { onStart?: () => void }) => {
+      if (castingUi !== 'open') return;
+      const transitionMs = getCastingTransitionMs();
+      setCastingUi('closing');
+      options?.onStart?.();
+      clearCastingTimer();
+      if (transitionMs <= 0) {
+        setCastingUi('closed');
+        setSelectedChoice(null);
+        setFreeTextInput('');
+        setOracleVisualState('idle');
+        return;
+      }
+      castingTimerRef.current = setTimeout(() => {
+        castingTimerRef.current = null;
+        setCastingUi('closed');
+        setSelectedChoice(null);
+        setFreeTextInput('');
+        setOracleVisualState('idle');
+      }, transitionMs);
+    },
+    [castingUi, clearCastingTimer],
+  );
 
   const syncStatusSnapshot = useCallback(
     (input: {
@@ -404,19 +451,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [screen, runOpening]);
 
   const openCasting = useCallback(() => {
-    if (isProcessing || cyclePhase !== 'awaiting_oracle') return;
+    if (isProcessing || cyclePhase !== 'awaiting_oracle' || castingUi !== 'closed') {
+      return;
+    }
     setSelectedChoice(null);
     setFreeTextInput('');
-    setMainView('casting');
     setOracleVisualState('idle');
-  }, [isProcessing, cyclePhase]);
+
+    const transitionMs = getCastingTransitionMs();
+    clearCastingTimer();
+    setCastingUi('opening');
+    if (transitionMs <= 0) {
+      setCastingUi('open');
+      return;
+    }
+    castingTimerRef.current = setTimeout(() => {
+      castingTimerRef.current = null;
+      setCastingUi('open');
+    }, transitionMs);
+  }, [isProcessing, cyclePhase, castingUi, clearCastingTimer]);
 
   const closeCasting = useCallback(() => {
-    setMainView('idle');
-    setSelectedChoice(null);
-    setFreeTextInput('');
-    setOracleVisualState('idle');
-  }, []);
+    beginCloseCasting();
+  }, [beginCloseCasting]);
 
   const selectChoice = useCallback((choice: PlayerChoice) => {
     setSelectedChoice(choice);
@@ -697,7 +754,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setCyclePhase('processing');
     setProcessingMessage(pickProcessingMessage());
     setEventsReady(false);
-    setMainView('idle');
 
     try {
       const statusResult = await fetchSilenceStatusVillagers({
@@ -765,7 +821,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setCyclePhase('processing');
       setProcessingMessage(pickProcessingMessage());
       setEventsReady(false);
-      setMainView('idle');
 
       let currentSeed: OracleSeed;
       if (semanticOrigin === 'preset') {
@@ -834,7 +889,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
   );
 
   const confirmOracleChoice = useCallback(() => {
-    if (cyclePhase !== 'awaiting_oracle' || processingRef.current) return;
+    if (
+      cyclePhase !== 'awaiting_oracle' ||
+      processingRef.current ||
+      castingUi !== 'open'
+    ) {
+      return;
+    }
 
     const trimmedFree = freeTextInput.trim();
     const hasFreeText = trimmedFree.length > 0;
@@ -848,7 +909,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setOracleVisualState('mute');
       setSelectedChoice(null);
       setFreeTextInput('');
-      void runSilenceRound();
+      beginCloseCasting({ onStart: () => void runSilenceRound() });
       return;
     }
 
@@ -868,14 +929,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
     appendChat('player', playerText, roundNumber);
     setSelectedChoice(null);
     setFreeTextInput('');
-    void runOracleRound(playerText, semanticOrigin);
+    beginCloseCasting({
+      onStart: () => void runOracleRound(playerText, semanticOrigin),
+    });
   }, [
     cyclePhase,
+    castingUi,
     freeTextInput,
     selectedChoice,
     roundNumber,
     candidateCards,
     appendChat,
+    beginCloseCasting,
     runSilenceRound,
     runOracleRound,
   ]);
@@ -895,6 +960,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     () => ({
       screen,
       mainView,
+      castingUi,
+      isCastingVisible,
+      isCastingActive,
       cyclePhase,
       roundNumber,
       processingMessage,
@@ -933,6 +1001,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [
       screen,
       mainView,
+      castingUi,
+      isCastingVisible,
+      isCastingActive,
       cyclePhase,
       roundNumber,
       processingMessage,

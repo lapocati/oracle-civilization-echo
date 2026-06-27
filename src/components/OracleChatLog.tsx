@@ -1,21 +1,52 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
+import { usePresenceTransition } from '../hooks/usePresenceTransition';
 import './OracleChatLog.css';
 
 export default function OracleChatLog() {
-  const { mainView, chatLog } = useGame();
+  const { castingUi, isCastingVisible, chatLog } = useGame();
   const endRef = useRef<HTMLDivElement>(null);
+  const shouldMount = isCastingVisible && chatLog.length > 0;
+  const { mounted } = usePresenceTransition(shouldMount);
+  const [revealed, setRevealed] = useState(false);
+
+  const shouldShow = castingUi === 'opening' || castingUi === 'open';
 
   useEffect(() => {
-    if (mainView === 'casting') {
+    if (!shouldShow) {
+      setRevealed(false);
+      return;
+    }
+    setRevealed(false);
+    let raf = 0;
+    raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => setRevealed(true));
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [shouldShow]);
+
+  useEffect(() => {
+    if (castingUi === 'opening' || castingUi === 'open' || castingUi === 'closing') {
       endRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [chatLog, mainView]);
+  }, [chatLog, castingUi]);
 
-  if (mainView !== 'casting' || chatLog.length === 0) return null;
+  if (!mounted) return null;
+
+  const visible = revealed && shouldShow;
 
   return (
-    <div className="oracle-chat-log border-subtle" aria-label="神谕对话记录">
+    <div
+      className={[
+        'oracle-chat-log',
+        'border-subtle',
+        visible ? 'oracle-chat-log--visible' : '',
+        castingUi === 'closing' ? 'oracle-chat-log--closing' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      aria-label="神谕对话记录"
+    >
       <div className="oracle-chat-log__scroll scroll-subtle">
         {chatLog.map((msg) => (
           <div

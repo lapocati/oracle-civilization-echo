@@ -1,14 +1,27 @@
 import { useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import WorldBackground from './WorldBackground';
+import EventNarrativeLine from './EventNarrativeLine';
 import './WorldPanel.css';
 
 export default function WorldPanel() {
   const { causalNarrativeHistory, cyclePhase } = useGame();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const prevLengthRef = useRef(0);
+  const batchStartRef = useRef(0);
 
   const lines = causalNarrativeHistory;
   const showContent = cyclePhase !== 'opening' && lines.length > 0;
+
+  if (lines.length > prevLengthRef.current) {
+    batchStartRef.current = prevLengthRef.current;
+    prevLengthRef.current = lines.length;
+  } else if (lines.length < prevLengthRef.current) {
+    batchStartRef.current = 0;
+    prevLengthRef.current = lines.length;
+  }
+
+  const batchStart = batchStartRef.current;
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -28,13 +41,14 @@ export default function WorldPanel() {
           aria-live="polite"
         >
           {lines.map((text, index) => (
-            <p key={`causal-${index}`} className="world-panel__event-line font-chronicle">
-              {text}
-            </p>
+            <EventNarrativeLine
+              key={`causal-${index}`}
+              text={text}
+              staggerIndex={Math.max(0, index - batchStart)}
+            />
           ))}
         </div>
       )}
     </section>
   );
 }
-

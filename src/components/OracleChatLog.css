@@ -5,11 +5,27 @@
   right: 0;
   bottom: 0.5rem;
   z-index: 11;
+  opacity: 0;
   background: rgba(8, 8, 8, 0.85);
   border-radius: var(--radius-panel);
   box-shadow: inset 0 0 0 1px var(--color-border-subtle);
   pointer-events: auto;
   overflow: hidden;
+  transition:
+    opacity var(--transition-default),
+    box-shadow var(--transition-default);
+}
+
+.oracle-chat-log--visible {
+  opacity: 1;
+  box-shadow:
+    inset 0 0 0 1px rgba(200, 169, 107, 0.28),
+    0 0 36px var(--color-gold-glow);
+}
+
+.oracle-chat-log--closing {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .oracle-chat-log__scroll {

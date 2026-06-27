@@ -11,10 +11,23 @@
   border-radius: var(--radius-panel);
   padding: 0.35rem 0.75rem;
   cursor: pointer;
-  transition: var(--transition-default);
+  opacity: 0;
+  transition:
+    opacity var(--transition-default),
+    color var(--transition-default),
+    border-color var(--transition-default);
 }
 
-.casting-back-button:hover {
+.casting-back-button--visible {
+  opacity: 1;
+}
+
+.casting-back-button:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.casting-back-button:hover:not(:disabled) {
   color: var(--color-gold-primary);
   border-color: var(--color-gold-primary);
 }

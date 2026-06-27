@@ -13,7 +13,19 @@
   color: var(--color-text-body);
   line-height: 1.45;
   text-align: center;
-  transition: opacity 1s ease;
+  transition:
+    box-shadow var(--transition-default),
+    border-color var(--transition-default);
+}
+
+.oracle-speech-strip--spotlight {
+  border-color: rgba(200, 169, 107, 0.35);
+  box-shadow: 0 0 28px var(--color-gold-glow);
+  color: var(--color-text-body);
+}
+
+.oracle-speech-strip--spotlight p {
+  color: var(--color-text-body);
 }
 
 .oracle-speech-strip p {

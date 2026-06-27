@@ -16,8 +16,21 @@ export default function GameTopBar() {
           状态面板
         </button>
         {maturity ? (
-          <span className="game-top-bar__maturity">
-            世界成熟度 · {maturity.overall}% · {maturity.stage}
+          <span className="game-top-bar__maturity font-title">
+            <span className="game-top-bar__maturity-label">世界成熟度</span>
+            <span className="game-top-bar__maturity-sep" aria-hidden="true">
+              {' '}
+              ·{' '}
+            </span>
+            <span className="game-top-bar__maturity-value">
+              {maturity.overall}
+            </span>
+            <span className="game-top-bar__maturity-unit">%</span>
+            <span className="game-top-bar__maturity-sep" aria-hidden="true">
+              {' '}
+              ·{' '}
+            </span>
+            <span className="game-top-bar__maturity-stage">{maturity.stage}</span>
           </span>
         ) : null}
       </div>

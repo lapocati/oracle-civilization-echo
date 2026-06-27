@@ -2,19 +2,27 @@ import { useGame } from '../context/GameContext';
 import './OracleSpeechStrip.css';
 
 export default function OracleSpeechStrip() {
-  const { mainView, latestOracleSpeech, cyclePhase } = useGame();
+  const { isCastingVisible, latestOracleSpeech, cyclePhase } = useGame();
 
-  if (mainView === 'casting' || !latestOracleSpeech) return null;
+  if (!latestOracleSpeech) return null;
 
-  const visible =
+  const contentVisible =
     cyclePhase === 'awaiting_oracle' ||
     cyclePhase === 'opening' ||
     cyclePhase === 'processing';
 
-  if (!visible) return null;
+  if (!contentVisible) return null;
 
   return (
-    <div className="oracle-speech-strip border-subtle">
+    <div
+      className={[
+        'oracle-speech-strip',
+        'border-subtle',
+        isCastingVisible ? 'oracle-speech-strip--spotlight' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <p>&ldquo;{latestOracleSpeech}&rdquo;</p>
     </div>
   );

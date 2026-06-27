@@ -18,10 +18,39 @@
 }
 
 .game-top-bar__maturity {
-  font-family: var(--font-body);
-  font-size: 0.72rem;
-  color: var(--color-text-muted);
-  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: baseline;
+  letter-spacing: 0.08em;
+}
+
+.game-top-bar__maturity-label {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--color-text-body);
+}
+
+.game-top-bar__maturity-sep {
+  font-size: 0.65rem;
+  color: var(--color-text-body);
+  opacity: 0.6;
+}
+
+.game-top-bar__maturity-value {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--color-gold-primary);
+}
+
+.game-top-bar__maturity-unit {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-text-body);
+}
+
+.game-top-bar__maturity-stage {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--color-gold-primary);
 }
 
 .game-top-bar__action {
