@@ -72,7 +72,10 @@ import {
   validateOracleSpeech,
   validateVillagerOutput,
   validateLayer2NoRepetition,
+  validateLayer2PhraseVariety,
   validateCurrentOracleReferenced,
+  validateWorldSnapshotGrowth,
+  extractCausalOpening,
 } from '../validators/narrativeValidation.js';
 
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
@@ -112,6 +115,10 @@ router.post(
     const maturityStage: MaturityStage =
       body.maturityStage ?? createInitialWorldMaturity().stage;
     const recentChainTexts = causalChain.map((e) => String(e.chainText ?? ''));
+    const recentCausalOpenings = recentChainTexts
+      .slice(-3)
+      .map(extractCausalOpening)
+      .filter(Boolean);
     const layer2Input = {
       activeOracleWindow,
       oracleLibrary,
@@ -119,6 +126,7 @@ router.post(
       roundNumber,
       lastMythicRound,
       recentEventSummaries,
+      recentCausalOpenings,
       maturityStage,
     };
     const causalContext = buildLayer2CausalContext(
@@ -159,6 +167,12 @@ router.post(
             recentChainTexts,
             recentEventSummaries ?? [],
           );
+          for (const event of parsed.events) {
+            validateLayer2PhraseVariety(
+              event.causal_narrative,
+              recentChainTexts,
+            );
+          }
           if (!isSilenceRound && currentOracleSeed) {
             for (const event of parsed.events) {
               validateCurrentOracleReferenced(
@@ -175,7 +189,7 @@ router.post(
       console.warn('[Layer2 fallback]', err);
       data = isSilenceRound
         ? buildPlaceholderLayer2Silence(activeOracleWindow, roundNumber)
-        : buildPlaceholderLayer2(activeOracleWindow, currentOracleSeed!);
+        : buildPlaceholderLayer2(activeOracleWindow, currentOracleSeed!, roundNumber);
     }
 
     res.json({ ok: true, data });
@@ -212,7 +226,16 @@ router.post(
             }),
           },
         ],
-        (raw) => worldSnapshotOutputSchema.parse(raw),
+        (raw) => {
+          const parsed = worldSnapshotOutputSchema.parse(raw);
+          validateWorldSnapshotGrowth({
+            text: parsed.text,
+            previousText: previousSnapshotText,
+            roundNumber: body.roundNumber,
+            events,
+          });
+          return parsed;
+        },
       );
 
       snapshot = {

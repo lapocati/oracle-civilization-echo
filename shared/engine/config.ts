@@ -25,6 +25,9 @@ export const MATURITY_STAGE_THRESHOLDS = {
 } as const;
 
 export const INITIAL_WORLD_SNAPSHOT_TEXT = '荒原刚有人聚居，人们开始耕作';
+export const WORLD_SNAPSHOT_SUMMARY_MAX = 150;
+export const WORLD_SNAPSHOT_SUPPLEMENT_MAX = 80;
+export const WORLD_SNAPSHOT_TEXT_MAX = 250;
 export const INITIAL_WORLD_MATURITY_OVERALL = 5;
 
 /** @deprecated v8.0 — drift pressure removed from main loop */

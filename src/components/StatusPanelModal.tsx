@@ -21,7 +21,6 @@ export default function StatusPanelModal() {
     tendencies,
     worldSnapshot,
     oracleLibrary = [],
-    causalChainEntries = [],
     activeOracleWindow,
   } = statusSnapshot;
 
@@ -116,24 +115,6 @@ export default function StatusPanelModal() {
                 </>
               ) : null}
             </>
-          )}
-        </section>
-
-        <section className="status-panel-modal__section">
-          <h3 className="status-panel-modal__heading">因果链</h3>
-          {causalChainEntries.length === 0 ? (
-            <p className="status-panel-modal__muted">尚无记录</p>
-          ) : (
-            <ul className="status-panel-modal__list status-panel-modal__list--causal">
-              {causalChainEntries.map((entry) => (
-                <li key={entry.id}>
-                  <span className="status-panel-modal__round-tag">
-                    第{entry.createdAtRound}轮
-                  </span>
-                  {entry.chainText}
-                </li>
-              ))}
-            </ul>
           )}
         </section>
 

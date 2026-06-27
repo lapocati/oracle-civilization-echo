@@ -110,6 +110,7 @@
   color: var(--color-text-body);
   margin: 0;
   line-height: 1.65;
+  white-space: pre-line;
 }
 
 .status-panel-modal__sublabel {
@@ -146,22 +147,6 @@
   color: var(--color-gold-primary);
   font-size: 0.7rem;
   min-width: 2.5rem;
-}
-
-.status-panel-modal__list--causal {
-  list-style: none;
-  padding-left: 0;
-}
-
-.status-panel-modal__list--causal li {
-  margin-bottom: 0.5rem;
-}
-
-.status-panel-modal__round-tag {
-  display: inline-block;
-  font-size: 0.65rem;
-  color: var(--color-text-muted);
-  margin-right: 0.4rem;
 }
 
 .status-panel-modal__list {

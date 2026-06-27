@@ -1,4 +1,9 @@
 import type { GeneratedEvent, InterpretationDrift, OracleSeed } from '@shared/types.js';
+import {
+  WORLD_SNAPSHOT_SUMMARY_MAX,
+  WORLD_SNAPSHOT_SUPPLEMENT_MAX,
+  WORLD_SNAPSHOT_TEXT_MAX,
+} from '@shared/engine/config.js';
 
 const BRIDGE_TRANSITION_RE =
   /逐渐被解读为|被解读为|最终变成了|理解成了|被他们理解成了/;
@@ -308,9 +313,136 @@ export function validateVillagerOutput(
   }
 }
 
+export function extractCausalOpening(text: string): string {
+  const chineseOnly = text.trim().replace(/[^\u4e00-\u9fff]/g, '');
+  return chineseOnly.slice(0, 6);
+}
+
+const LAYER2_PHRASE_LIMITS = ['那句关于', '新谕落下', '新谕被'] as const;
+
+const LOCATION_OPENING_RE = /^(村落|晨光|河畔|田埂|集市|夜议)里/;
+
+export function validateLayer2PhraseVariety(
+  narrative: string,
+  recentNarratives: string[],
+): void {
+  const trimmed = narrative.trim();
+  const recent = recentNarratives
+    .map((n) => n.trim())
+    .filter(Boolean)
+    .slice(-2);
+
+  const opening = trimmed.slice(0, 4);
+  for (const prev of recent) {
+    if (prev.slice(0, 4) === opening && opening.length >= 4) {
+      throw new NarrativeValidationError(
+        'causal_narrative 开场与前轮重复，须更换开头',
+      );
+    }
+  }
+
+  for (const phrase of LAYER2_PHRASE_LIMITS) {
+    if (trimmed.includes(phrase) && recent.some((p) => p.includes(phrase))) {
+      throw new NarrativeValidationError(
+        `causal_narrative 模板短语「${phrase}」近期已使用，须换表述`,
+      );
+    }
+  }
+
+  if (LOCATION_OPENING_RE.test(trimmed)) {
+    for (const prev of recent) {
+      if (LOCATION_OPENING_RE.test(prev)) {
+        throw new NarrativeValidationError(
+          'causal_narrative 地点式开场近期已使用，须换开头',
+        );
+      }
+    }
+  }
+}
+
+const WORLD_SNAPSHOT_BRIDGE_RE =
+  /在此基础上|与此同时|随着|继而|由此|此后/;
+
+function textContainsSegment(haystack: string, needle: string, minLen = 4): boolean {
+  const clean = needle.replace(/[^\u4e00-\u9fff]/g, '');
+  if (clean.length < minLen) return true;
+  for (let len = Math.min(8, clean.length); len >= minLen; len--) {
+    for (let i = 0; i <= clean.length - len; i++) {
+      if (haystack.includes(clean.slice(i, i + len))) return true;
+    }
+  }
+  return false;
+}
+
+export interface WorldSnapshotValidationInput {
+  text: string;
+  previousText: string | null;
+  roundNumber: number;
+  events: Pick<GeneratedEvent, 'eventSummary' | 'causal_narrative'>[];
+}
+
+export function validateWorldSnapshotGrowth(
+  input: WorldSnapshotValidationInput,
+): void {
+  const trimmed = input.text.trim();
+  if (!trimmed) {
+    throw new NarrativeValidationError('世界画像为空');
+  }
+
+  if (trimmed.length > WORLD_SNAPSHOT_TEXT_MAX) {
+    throw new NarrativeValidationError(
+      `世界画像全文超过${WORLD_SNAPSHOT_TEXT_MAX}字`,
+    );
+  }
+
+  const prev = input.previousText?.trim() ?? '';
+  if (input.roundNumber >= 2 && prev) {
+    if (!WORLD_SNAPSHOT_BRIDGE_RE.test(trimmed)) {
+      throw new NarrativeValidationError(
+        '世界画像须含承接词（在此基础上、与此同时、随着等）',
+      );
+    }
+  }
+
+  const parts = trimmed.split(/\n\n+/);
+  if (parts.length >= 2) {
+    const summary = parts[0].trim();
+    const supplement = parts[parts.length - 1].trim();
+    if (summary.length > WORLD_SNAPSHOT_SUMMARY_MAX) {
+      throw new NarrativeValidationError(
+        `历史概括段超过${WORLD_SNAPSHOT_SUMMARY_MAX}字`,
+      );
+    }
+    if (supplement.length > WORLD_SNAPSHOT_SUPPLEMENT_MAX) {
+      throw new NarrativeValidationError(
+        `本轮新变段超过${WORLD_SNAPSHOT_SUPPLEMENT_MAX}字`,
+      );
+    }
+  }
+
+  const event = input.events[0];
+  if (!event) return;
+
+  const hasSummary =
+    textContainsSegment(trimmed, event.eventSummary) ||
+    textContainsSegment(trimmed, event.causal_narrative);
+  if (!hasSummary) {
+    throw new NarrativeValidationError('世界画像须体现本轮事件变化');
+  }
+}
+
 export function validateOracleSpeech(speech: string): void {
   if (!speech.trim()) {
     throw new NarrativeValidationError('神谕者发言为空');
+  }
+  if (speech.length > 100) {
+    throw new NarrativeValidationError('神谕者发言超过100字');
+  }
+  const metaphorMatches = speech.match(/如[^，。]{1,12}[，,]/g);
+  if (metaphorMatches && metaphorMatches.length >= 3) {
+    throw new NarrativeValidationError(
+      '神谕者发言比喻句过多，请用平实陈述句',
+    );
   }
 }
 

@@ -1,4 +1,10 @@
-import { CAUSAL_CONTEXT_LIMIT, INITIAL_WORLD_SNAPSHOT_TEXT } from '@shared/engine/config.js';
+import {
+  CAUSAL_CONTEXT_LIMIT,
+  INITIAL_WORLD_SNAPSHOT_TEXT,
+  WORLD_SNAPSHOT_SUMMARY_MAX,
+  WORLD_SNAPSHOT_SUPPLEMENT_MAX,
+  WORLD_SNAPSHOT_TEXT_MAX,
+} from '@shared/engine/config.js';
 import type { CausalChainEntry, GeneratedEvent, OracleSeed } from '@shared/types.js';
 
 export interface WorldSnapshotPromptInput {
@@ -49,16 +55,23 @@ ${formatEvents(input.events)}
 【最近因果链（供连贯参考）】
 ${formatCausalChain(input.causalChain)}
 
-【写作要求】
-- 在上一轮画像基础上增量更新，不要全盘重写
-- 整合本轮 causal_narrative 带来的社会/礼俗/信仰变化
-- 第三人称客观叙述当前聚落与世界面貌，≤120字
+【结构（必须遵守）】
+输出两段，用空行（\\n\\n）分隔：
+1. 历史概括段（≤${WORLD_SNAPSHOT_SUMMARY_MAX}字）：压缩【上一轮世界画像】全部要点——地理、生产、礼俗、制度与信仰；可换措辞但不可遗漏关键制度
+2. 本轮新变段（≤${WORLD_SNAPSHOT_SUPPLEMENT_MAX}字）：以 1 句承接词（如「在此基础上」「与此同时」「随着…」）开头，整合本轮 causal_narrative 带来的新变化
+
+【篇幅】
+- 历史概括段 ≤${WORLD_SNAPSHOT_SUMMARY_MAX} 字
+- 本轮新变段 ≤${WORLD_SNAPSHOT_SUPPLEMENT_MAX} 字
+- 全文 ≤${WORLD_SNAPSHOT_TEXT_MAX} 字
+- 禁止逐轮追加旧文；每轮须重写压缩历史段，新变段只写本轮增量
+- 第三人称客观叙述当前聚落与世界面貌
 - 禁止元叙事（不提见证者、玩家、系统）
 - 禁止学术术语
 
 输出 JSON：
 {
-  "text": "更新后的世界画像全文"
+  "text": "历史概括段\\n\\n本轮新变段"
 }
 
 当前第 ${input.roundNumber} 轮。`;

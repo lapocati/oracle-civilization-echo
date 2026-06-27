@@ -20,6 +20,9 @@ import {
   INITIAL_WORLD_SNAPSHOT_TEXT,
   MYTHIC_MIN_ROUND_GAP,
   VALUE_ANCHORS,
+  WORLD_SNAPSHOT_SUMMARY_MAX,
+  WORLD_SNAPSHOT_SUPPLEMENT_MAX,
+  WORLD_SNAPSHOT_TEXT_MAX,
 } from '@shared/engine/config.js';
 import { createInitialWorldMaturity, getMaturityStage } from '@shared/engine/maturity.js';
 import {
@@ -157,7 +160,7 @@ export function parseChronicleOutput(raw: unknown, roundNumber: number) {
 }
 
 export const oracleSpeechOutputSchema = z.object({
-  speech: z.string().min(1),
+  speech: z.string().min(1).max(100),
 });
 
 /** @deprecated v8.0 */
@@ -174,7 +177,7 @@ const maturityDimensionSchema = z.object({
 });
 
 export const worldSnapshotOutputSchema = z.object({
-  text: z.string().min(1).max(200),
+  text: z.string().min(1).max(WORLD_SNAPSHOT_TEXT_MAX),
 });
 
 export const hiddenStateEvalOutputSchema = z.object({
@@ -401,10 +404,24 @@ export function buildPlaceholderLayer2Silence(
 export function buildPlaceholderLayer2(
   activeWindow: OracleSeed[],
   currentSeed: OracleSeed,
+  roundNumber = 1,
 ): Layer2Response {
-  const causal = `他们先听见那句关于${currentSeed.value_anchor}的新谕，便领会其意。继而邻里效仿，添补了未尽的劳作，于是村落里渐渐生出与此相关的礼俗与协作。`;
+  const anchor = currentSeed.value_anchor || currentSeed.oracle_text.slice(0, 6);
+  const templates = [
+    `长老们将${anchor}写入村约，壮丁轮值修墙，礼俗由此初成。`,
+    `神谕传至村中，众人围绕${anchor}商议，继而效仿落实，协作渐成惯例。`,
+    `田埂上，人们按${anchor}的指引分工，添补了未尽的劳作，轮值之习自此确立。`,
+    `夜议时，长老宣读新旨，众人领会${anchor}之意，村规在合力中悄然生长。`,
+  ];
+  const causal = templates[roundNumber % templates.length]!;
+  const summaries = [
+    `${anchor}被写入村约，礼俗初成。`,
+    `众人落实${anchor}，协作成惯例。`,
+    `按${anchor}分工，轮值之习确立。`,
+    `领会新旨，村规悄然生长。`,
+  ];
   const event: GeneratedEvent = {
-    eventSummary: `新谕被领会落实，礼俗初成。`,
+    eventSummary: summaries[roundNumber % summaries.length]!,
     causal_narrative: causal.slice(0, 150),
     misinterpretationRationale: '神谕意图被正确延伸为可执行的日常实践。',
     interpretation_outcome: 'extension',
@@ -452,8 +469,13 @@ export function buildPlaceholderWorldSnapshot(
   eventIds: string[],
 ): WorldSnapshot {
   const base = previousSnapshotText?.trim() || INITIAL_WORLD_SNAPSHOT_TEXT;
-  const delta = events[0]?.causal_narrative?.slice(0, 40) ?? '村落悄然变化';
-  const text = `${base}。${delta}`.slice(0, 200);
+  const summary = base.slice(0, WORLD_SNAPSHOT_SUMMARY_MAX);
+  const delta =
+    events[0]?.causal_narrative?.slice(0, WORLD_SNAPSHOT_SUPPLEMENT_MAX) ??
+    '村落悄然变化';
+  const bridge = roundNumber >= 2 ? '在此基础上，' : '';
+  const supplement = `${bridge}${delta}`.slice(0, WORLD_SNAPSHOT_SUPPLEMENT_MAX);
+  const text = `${summary}\n\n${supplement}`.slice(0, WORLD_SNAPSHOT_TEXT_MAX);
   return {
     id: `ws-fallback-${Date.now()}`,
     text,
@@ -498,8 +520,7 @@ export function buildPlaceholderLayer3(
       relatedEventId: '',
       timestamp: now,
     },
-    oracleSpeech:
-      '见证者，他们记住了你的话。只是忘记了你的本意。请降下下一条神谕。',
+    oracleSpeech: '我见证他们记住了你的话，却未必记得本意。请降下下一条神谕。',
     traitDescriptions: [],
   };
 }
@@ -528,8 +549,8 @@ export function buildPlaceholderLayer3Silence(
   const now = Date.now();
   const oracleSpeech =
     consecutiveSilenceCount >= 5
-      ? '已经很久了。我没有催促你的意思——你知道的，我可以等。只是他们已经开始忘记，曾经有一个声音在云后面。'
-      : '他们等了你一整年。没有等到新的神谕，于是他们开始回头翻找旧的神谕——试图从中读出新的意思。见证者，你只是在观察，还是尚未决定？';
+      ? '已经很久了。我没有催促——只是他们开始忘记，云后面曾经有一个声音。'
+      : '他们等了一整年，没有新谕，便回头翻找旧谕。见证者，你只是在观察，还是尚未决定？';
 
   return {
     villagerSpeeches: perspectives.slice(0, 2).map((p, i) => ({
