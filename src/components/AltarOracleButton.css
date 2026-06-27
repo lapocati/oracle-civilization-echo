@@ -1,0 +1,99 @@
+.altar-oracle-button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.1rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.altar-oracle-button__line {
+  display: block;
+  width: 100%;
+  min-width: 7.5rem;
+  height: 1px;
+  background: var(--color-gold-primary);
+  opacity: 0.45;
+  transition: opacity var(--transition-default);
+}
+
+.altar-oracle-button__label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-title);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  color: var(--color-text-body);
+  transition:
+    color var(--transition-default),
+    opacity 0.2s ease,
+    text-shadow 0.2s ease;
+}
+
+.altar-oracle-button__sigil {
+  font-size: 0.65rem;
+  color: var(--color-gold-primary);
+  line-height: 1;
+}
+
+.altar-oracle-button__text {
+  line-height: 1;
+}
+
+.altar-oracle-button__ring {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--color-gold-primary);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.altar-oracle-button:hover .altar-oracle-button__line {
+  opacity: 0.9;
+}
+
+.altar-oracle-button:hover .altar-oracle-button__label {
+  color: var(--color-gold-primary);
+}
+
+.altar-oracle-button--stamping .altar-oracle-button__label {
+  opacity: 0.72;
+  text-shadow: 0 0 8px var(--color-gold-glow);
+}
+
+.altar-oracle-button--ripple .altar-oracle-button__ring {
+  animation: altar-oracle-ripple 1.2s ease forwards;
+}
+
+@keyframes altar-oracle-ripple {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .altar-oracle-button--ripple .altar-oracle-button__ring {
+    animation: none;
+    opacity: 0;
+  }
+
+  .altar-oracle-button--stamping .altar-oracle-button__label {
+    opacity: 1;
+    text-shadow: none;
+  }
+}

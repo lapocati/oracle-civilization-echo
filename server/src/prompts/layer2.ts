@@ -12,6 +12,7 @@ export interface Layer2PromptInput {
   roundNumber: number;
   lastMythicRound: number | null;
   recentEventSummaries?: string[];
+  recentCausalOpenings?: string[];
   maturityStage: MaturityStage;
 }
 
@@ -91,7 +92,7 @@ const OUTPUT_SCHEMA = `{
 
 const CAUSAL_RULES = `【causal_narrative 硬性要求】
 - 你是女祭司，向见证者口述因果，不是复读神谕原文。
-- 必须写出可追踪的推导链：点出 1–3 条相关神谕（可用「那句关于…的谕」指代，禁止连续堆砌整句神谕原文）。
+- 必须写出可追踪的推导链：点出 1–3 条相关神谕（优先用神谕主题词或 value_anchor 指代，如「礼让之风」「修墙之习」；「那句关于…的谕」每 3 轮最多 1 次，禁止连续使用）。
 - 每个转折要有逻辑支撑；允许文学化，但禁止空泛诗意。
 - 禁止「由于」「导致」「基于」「认知失调」等学术因果词。
 - 字数 ≤150（含标点）。
@@ -110,8 +111,21 @@ const CAUSAL_RULES = `【causal_narrative 硬性要求】
 - 误解表述轮换：曲解、会错意、各自理解、断章取义、穿凿附会、听岔了、各执一词；禁止连续两轮使用「误以为」。
 - 后果须可控、可逆，尤其在萌芽/成长阶段。
 
+【正向误解（萌芽/成长）】
+- misread 应占比较高；须明确写出曲解/听岔/断章取义等误解措辞。
+- 后果须歪打正着：意外形成轮值、互助、节庆、小习惯或小生产改善。
+- interpretation_drift 仅 low；禁止写成粮食崩溃、土地板结、谷仓见底。
+- 示例：把「休耕」听成「集体祭祀休日」，却意外促成村民凝聚力。
+
+【负面误解（繁荣/神话）】
+- misread 应占主导；须有可感知代价：派系对立、仪式僵化、资源波折、禁忌凝结。
+- interpretation_drift 须匹配阶段下限（繁荣 mid 起，神话 high 起）；high/mythic 须写仪式化或神话凝结。
+- 允许挫折与倒退，但须保留因果出口，勿一步跳入终局灭绝。
+
 【句式多样化】
-- 开场从以下范例池中轮换选用（勿连续两轮相同开场）：村落里、长老们、新谕落下后、坊间、祭典前、河畔、田埂上、集市中、夜议时、晨光里。
+- 开场从以下范例池中轮换选用：长老们、坊间、祭典前、河畔、田埂上、集市中、夜议时、神谕传至村中、众人商议新旨。
+- 禁止连续使用「新谕落下」「新谕被」等套话；可用「神谕传至」「长老宣读」「坊间议论」替代。
+- 本轮开场前 4 字不得与【上轮已用开场】相同；地点式开场（村落里、晨光里等）勿连续两轮。
 - 因果连接词可混用：继而、于是、不料、竟、渐渐、从此、转而、最终、分裂为、汇聚成。
 
 【反螺旋硬规则】
@@ -148,6 +162,11 @@ const SILENCE_EXTRA = `【沉默轮补充】
 - relatedOracleIds 只引用槛位/库内真实 id；若无新谕，不要虚构 id。
 - 萌芽/成长阶段：沉默可产出 extension（自发整理旧谕、互助补种、轮值守田、聚居互助），不限于误读。`;
 
+function formatRecentOpenings(openings: string[] | undefined): string {
+  if (!openings?.length) return '（无）';
+  return openings.join('、');
+}
+
 function buildLayer2Body(
   input: Layer2PromptInput,
   extraBlocks: string,
@@ -165,6 +184,9 @@ ${formatCausalChain(input.causalChain)}
 
 【近期事件摘要】
 ${formatEventSummaries(input.recentEventSummaries)}
+
+【上轮已用开场（本轮禁止复用）】
+${formatRecentOpenings(input.recentCausalOpenings)}
 
 ${buildMaturityOutcomeBlock(input.maturityStage)}
 

@@ -70,6 +70,31 @@ export default function OraclePanel() {
           className="oracle-panel__portrait"
           onError={hideBrokenImage}
         />
+        <div className="oracle-panel__life" aria-hidden="true">
+          <svg
+            className="oracle-panel__halo"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
+            <ellipse
+              cx="50"
+              cy="50"
+              rx="46"
+              ry="38"
+              fill="none"
+              stroke="var(--color-gold-primary)"
+              strokeWidth="0.6"
+              opacity="0.55"
+            />
+          </svg>
+          <span className="oracle-panel__sparkle oracle-panel__sparkle--a" />
+          <span className="oracle-panel__sparkle oracle-panel__sparkle--b" />
+          <span className="oracle-panel__sparkle oracle-panel__sparkle--c" />
+          <span className="oracle-panel__sigil oracle-panel__sigil--a">◇</span>
+          <span className="oracle-panel__sigil oracle-panel__sigil--b">☆</span>
+          <span className="oracle-panel__sigil oracle-panel__sigil--c">◇</span>
+          <span className="oracle-panel__glint" />
+        </div>
       </div>
       <div ref={stripRef} className="oracle-panel__strip-anchor">
         <OracleSpeechStrip />

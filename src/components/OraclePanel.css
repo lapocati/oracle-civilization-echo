@@ -19,6 +19,13 @@
 }
 
 .oracle-panel__portrait-wrap {
+  --oracle-halo-top: 6%;
+  --oracle-halo-left: 18%;
+  --oracle-halo-width: 52%;
+  --oracle-halo-height: 28%;
+  --oracle-glint-top: 22%;
+  --oracle-glint-left: 58%;
+
   position: fixed;
   top: var(--portrait-top, 0);
   right: var(--portrait-right, 0);
@@ -40,28 +47,247 @@
   object-position: bottom right;
   display: block;
   position: relative;
+  animation: oracle-portrait-breathe 12s ease-in-out infinite alternate;
 }
 
 .oracle-panel__portrait[data-hidden='true'] {
   display: none;
 }
 
+.oracle-panel__life {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.oracle-panel__halo {
+  position: absolute;
+  top: var(--oracle-halo-top);
+  left: var(--oracle-halo-left);
+  width: var(--oracle-halo-width);
+  height: var(--oracle-halo-height);
+  animation: oracle-halo-spin 60s linear infinite;
+  transform-origin: center center;
+}
+
+.oracle-panel__sparkle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--color-text-body) 0%,
+    transparent 70%
+  );
+  opacity: 0.35;
+  animation: oracle-sparkle-breathe 4s ease-in-out infinite alternate;
+}
+
+.oracle-panel__sparkle--a {
+  top: 14%;
+  right: 28%;
+  animation-delay: 0s;
+}
+
+.oracle-panel__sparkle--b {
+  top: 20%;
+  right: 18%;
+  animation-delay: 1.3s;
+}
+
+.oracle-panel__sparkle--c {
+  top: 12%;
+  right: 38%;
+  animation-delay: 2.6s;
+}
+
+.oracle-panel__sigil {
+  position: absolute;
+  font-size: 0.55rem;
+  color: var(--color-gold-primary);
+  opacity: 0.45;
+  line-height: 1;
+}
+
+.oracle-panel__sigil--a {
+  top: 10%;
+  right: 22%;
+  animation: oracle-sigil-drift-a 28s ease-in-out infinite alternate;
+}
+
+.oracle-panel__sigil--b {
+  top: 16%;
+  right: 34%;
+  animation: oracle-sigil-drift-b 34s ease-in-out infinite alternate;
+}
+
+.oracle-panel__sigil--c {
+  top: 8%;
+  right: 42%;
+  animation: oracle-sigil-drift-c 25s ease-in-out infinite alternate;
+}
+
+.oracle-panel__glint {
+  position: absolute;
+  top: var(--oracle-glint-top);
+  left: var(--oracle-glint-left);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-text-body);
+  opacity: 0;
+  animation: oracle-eye-glint 10s ease-in-out infinite;
+}
+
 .oracle-panel--spotlight .oracle-panel__portrait {
+  animation: none;
   filter: brightness(1.08);
 }
 
 .oracle-panel--listening .oracle-panel__portrait {
-  filter: brightness(1.04);
+  animation-name: oracle-portrait-breathe-listening;
 }
 
 .oracle-panel--thinking .oracle-panel__portrait {
+  animation: none;
   filter: brightness(0.92) saturate(0.9);
 }
 
 .oracle-panel--speaking .oracle-panel__portrait {
-  filter: brightness(1.1);
+  animation-name: oracle-portrait-breathe-speaking;
+}
+
+.oracle-panel--speaking .oracle-panel__sparkle {
+  animation-name: oracle-sparkle-breathe-speaking;
 }
 
 .oracle-panel--mute .oracle-panel__portrait {
+  animation: none;
   filter: brightness(0.75) grayscale(0.3);
+}
+
+.oracle-panel--mute .oracle-panel__halo {
+  opacity: 0.4;
+}
+
+.oracle-panel--mute .oracle-panel__sparkle,
+.oracle-panel--mute .oracle-panel__sigil,
+.oracle-panel--mute .oracle-panel__glint {
+  animation: none;
+  opacity: 0.2;
+}
+
+@keyframes oracle-portrait-breathe {
+  0% {
+    filter: brightness(1);
+  }
+  100% {
+    filter: brightness(1.04);
+  }
+}
+
+@keyframes oracle-portrait-breathe-listening {
+  0% {
+    filter: brightness(1.02);
+  }
+  100% {
+    filter: brightness(1.06);
+  }
+}
+
+@keyframes oracle-portrait-breathe-speaking {
+  0% {
+    filter: brightness(1.08);
+  }
+  100% {
+    filter: brightness(1.12);
+  }
+}
+
+@keyframes oracle-halo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes oracle-sparkle-breathe {
+  0% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes oracle-sparkle-breathe-speaking {
+  0% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes oracle-sigil-drift-a {
+  0% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(-4px);
+    opacity: 0.6;
+  }
+}
+
+@keyframes oracle-sigil-drift-b {
+  0% {
+    transform: translateY(0);
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateY(-6px);
+    opacity: 0.55;
+  }
+}
+
+@keyframes oracle-sigil-drift-c {
+  0% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(-3px);
+    opacity: 0.65;
+  }
+}
+
+@keyframes oracle-eye-glint {
+  0%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  97%,
+  99% {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oracle-panel__portrait,
+  .oracle-panel__halo,
+  .oracle-panel__sparkle,
+  .oracle-panel__sigil,
+  .oracle-panel__glint {
+    animation: none;
+  }
+
+  .oracle-panel--speaking .oracle-panel__portrait {
+    filter: brightness(1.1);
+  }
 }

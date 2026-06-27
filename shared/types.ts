@@ -266,6 +266,7 @@ export interface GenerateEventRequest {
   /** Recent civilization event summaries for continuity */
   recentEventSummaries?: string[];
   maturityStage?: MaturityStage;
+  maturityOverall?: number;
 }
 
 export interface Layer3Flags {

@@ -25,21 +25,21 @@ export const DRIFT_WEIGHT_HINT_BY_MATURITY: Record<MaturityStage, string> = {
 
 /** extension 目标占比（提示词与服务端参考） */
 export const OUTCOME_EXTENSION_TARGET: Record<MaturityStage, number> = {
-  萌芽: 0.7,
-  成长: 0.5,
-  繁荣: 0.3,
-  神话: 0.2,
+  萌芽: 0.35,
+  成长: 0.45,
+  繁荣: 0.25,
+  神话: 0.15,
 };
 
 export const OUTCOME_HINT_BY_MATURITY: Record<MaturityStage, string> = {
   萌芽:
-    '优先 interpretation_outcome=extension（≥70%）：神谕被正确领会并小步落实；misread 仅允许 low 且不得造成粮食/土地不可逆恶化',
+    'misread 目标约 65%（正向误解为主）：听岔/曲解却歪打正着，促成礼俗、协作、小生产改善；drift 仅 low；extension 约 35%',
   成长:
-    'extension 与 misread 约各半（extension≥50%）；misread 上限 mid，以礼俗分歧、小摩擦为主',
+    'misread 目标约 55%：以礼俗分歧、小摩擦为主，负面生产恶化须避免；extension 约 45%；misread 上限 mid',
   繁荣:
-    'extension 约 30%，misread 可至 high，允许派系冲突',
+    'misread 目标约 75%，须有派系摩擦、仪式僵化或资源波折等可感知代价；extension 约 25%；misread 可至 high',
   神话:
-    'misread 可主导；extension 约 20%；仍须满足 mythic 间隔',
+    'misread 主导（约 85%）；extension 约 15%；high/mythic 须写神话凝结或禁忌；仍须满足 mythic 间隔',
 };
 
 /** 萌芽/成长 misread 叙事中的负面生产关键词 */
@@ -60,6 +60,8 @@ const DRIFT_ORDER: InterpretationDrift[] = ['low', 'mid', 'high', 'mythic'];
 
 const EARLY_STAGES: MaturityStage[] = ['萌芽', '成长'];
 
+const LATE_STAGES: MaturityStage[] = ['繁荣', '神话'];
+
 export function downgradeDriftToCap(
   drift: InterpretationDrift,
   cap: InterpretationDrift,
@@ -67,6 +69,23 @@ export function downgradeDriftToCap(
   const driftIdx = DRIFT_ORDER.indexOf(drift);
   const capIdx = DRIFT_ORDER.indexOf(cap);
   return DRIFT_ORDER[Math.min(driftIdx, capIdx)]!;
+}
+
+export function upgradeDriftToFloor(
+  drift: InterpretationDrift,
+  floor: InterpretationDrift,
+): InterpretationDrift {
+  const driftIdx = DRIFT_ORDER.indexOf(drift);
+  const floorIdx = DRIFT_ORDER.indexOf(floor);
+  return DRIFT_ORDER[Math.max(driftIdx, floorIdx)]!;
+}
+
+/** overall > 50 时 misread 的 drift 下限 */
+export function computeDriftFloor(overall: number): InterpretationDrift | null {
+  if (overall <= 50) return null;
+  if (overall <= 60) return 'low';
+  if (overall <= 70) return 'mid';
+  return 'high';
 }
 
 export function isAntagonisticOracle(seed: OracleSeed | undefined): boolean {
@@ -89,11 +108,21 @@ export function hasConsecutiveMisreads(
   );
 }
 
+export function allExtensions(
+  outcomes: InterpretationOutcome[],
+  minCount: number,
+): boolean {
+  if (outcomes.length < minCount) return false;
+  const tail = outcomes.slice(-minCount);
+  return tail.every((o) => o === 'extension');
+}
+
 export interface NormalizeOutcomeInput {
   outcome: InterpretationOutcome;
   drift: InterpretationDrift;
   causalNarrative: string;
   maturityStage: MaturityStage;
+  maturityOverall?: number;
   recentOutcomes?: InterpretationOutcome[];
   currentOracleSeed?: OracleSeed;
 }
@@ -119,26 +148,16 @@ export function normalizeOutcome(input: NormalizeOutcomeInput): NormalizeOutcome
     return { outcome, drift, flipped, reason };
   }
 
-  // misread path
-  if (
-    maturityStage === '萌芽' &&
-    !isAntagonisticOracle(input.currentOracleSeed)
-  ) {
-    outcome = 'extension';
-    drift = 'low';
-    flipped = true;
-    reason = '萌芽非对抗神谕默认翻转为 extension';
-    return { outcome, drift, flipped, reason };
-  }
-
+  // misread path — 萌芽/成长：仅拦截负面误解，保留正向误解
   if (
     EARLY_STAGES.includes(maturityStage) &&
-    hasConsecutiveMisreads(input.recentOutcomes, 2)
+    hasConsecutiveMisreads(input.recentOutcomes, 2) &&
+    hasNegativeProductionNarrative(causalNarrative)
   ) {
     outcome = 'extension';
     drift = 'low';
     flipped = true;
-    reason = '连续误解熔断翻转为 extension';
+    reason = '连续负面误解熔断翻转为 extension';
     return { outcome, drift, flipped, reason };
   }
 
@@ -153,6 +172,28 @@ export function normalizeOutcome(input: NormalizeOutcomeInput): NormalizeOutcome
     return { outcome, drift, flipped, reason };
   }
 
+  if (EARLY_STAGES.includes(maturityStage)) {
+    const capped = downgradeDriftToCap(drift, 'low');
+    if (capped !== drift) {
+      drift = capped;
+      reason = '萌芽/成长正向误解 drift 上限 low';
+    }
+  }
+
+  const floor =
+    input.maturityOverall != null
+      ? computeDriftFloor(input.maturityOverall)
+      : null;
+  if (floor) {
+    const raised = upgradeDriftToFloor(drift, floor);
+    if (raised !== drift) {
+      drift = raised;
+      reason = reason
+        ? `${reason}; overall>${input.maturityOverall} drift 下限 ${floor}`
+        : `overall>${input.maturityOverall} misread drift 下限 ${floor}`;
+    }
+  }
+
   return { outcome, drift, flipped, reason };
 }
 
@@ -164,8 +205,78 @@ ${DRIFT_WEIGHT_HINT_BY_MATURITY[stage]}`;
 }
 
 export function buildMaturityOutcomeBlock(stage: MaturityStage): string {
-  const target = Math.round(OUTCOME_EXTENSION_TARGET[stage] * 100);
+  const extTarget = Math.round(OUTCOME_EXTENSION_TARGET[stage] * 100);
+  const misreadTarget = 100 - extTarget;
   return `【解读结果配比（世界成熟度：${stage}）】
-本阶段 interpretation_outcome 优先 extension（目标≥${target}%）。
+本阶段 misread 目标约 ${misreadTarget}%，extension 约 ${extTarget}%。
 ${OUTCOME_HINT_BY_MATURITY[stage]}`;
+}
+
+export interface OutcomeQuotaInput {
+  maturityStage: MaturityStage;
+  maturityOverall: number;
+  recentOutcomes: InterpretationOutcome[];
+  recentCausalTexts?: string[];
+  currentOutcome: InterpretationOutcome;
+  currentCausalNarrative: string;
+}
+
+/** 配比失衡时返回 retry 提示，否则 null */
+export function buildOutcomeRetryHint(input: OutcomeQuotaInput): string | null {
+  const {
+    maturityStage,
+    maturityOverall,
+    recentOutcomes,
+    recentCausalTexts,
+    currentOutcome,
+    currentCausalNarrative,
+  } = input;
+
+  if (
+    EARLY_STAGES.includes(maturityStage) &&
+    allExtensions(recentOutcomes, 3) &&
+    currentOutcome === 'extension'
+  ) {
+    return (
+      '【配比纠偏】近期连续多轮均为 extension。本轮必须产出 misread：' +
+      '写正向误解（听岔/曲解却歪打正着），interpretation_outcome=misread，interpretation_drift=low。'
+    );
+  }
+
+  if (
+    LATE_STAGES.includes(maturityStage) &&
+    recentOutcomes.length >= 3
+  ) {
+    const tail = recentOutcomes.slice(-4);
+    const extensionCount = tail.filter((o) => o === 'extension').length;
+    if (extensionCount >= 3 && currentOutcome === 'extension') {
+      const floor = computeDriftFloor(maturityOverall) ?? 'mid';
+      return (
+        `【配比纠偏】近期 extension 过多。本轮必须产出 misread，` +
+        `interpretation_drift 不低于 ${floor}，须写可感知代价（派系、仪式僵化或资源波折）。`
+      );
+    }
+  }
+
+  const recentMisreadTexts = (recentCausalTexts ?? []).slice(-3);
+  const allRecentMisread =
+    recentOutcomes.length >= 3 &&
+    recentOutcomes.slice(-3).every((o) => o === 'misread');
+  const allRecentNegative =
+    allRecentMisread &&
+    recentMisreadTexts.length >= 3 &&
+    recentMisreadTexts.every(hasNegativeProductionNarrative);
+
+  if (
+    allRecentNegative &&
+    currentOutcome === 'misread' &&
+    hasNegativeProductionNarrative(currentCausalNarrative)
+  ) {
+    return (
+      '【反螺旋纠偏】近期连续负面误解且生产恶化。本轮优先 extension 或正向 misread（歪打正着），' +
+      '勿再加深粮食/土地灾难。'
+    );
+  }
+
+  return null;
 }

@@ -131,6 +131,14 @@ function buildOracleSpeechClosingRules(options: OracleSpeechOptions): string {
   return lines.join('\n');
 }
 
+const ORACLE_LANGUAGE_STYLE = `【语言风格】
+- ≤100字（含标点，硬上限）；所有追加要求须计入总量
+- 用完整陈述句叙述因果，一次说清一件事
+- 禁止连续 3 个以上短比喻句（如「如…般」「化作…」「凝为…」连用）
+- 禁止堆砌抽象意象（种子、沃土、墨迹、契约初痕等）超过 1 处
+- 优先用具体事实（谁在做什么、形成了什么规矩）而非诗化概括
+- 保持「我见证…」的第一人称信徒口吻，但语气平实、好懂`;
+
 export function buildOracleSpeechPrompt(
   currentOracleSeed: OracleSeed,
   events: [GeneratedEvent, GeneratedEvent],
@@ -157,7 +165,7 @@ export function buildOracleSpeechPrompt(
   const nextStage = options.newMaturityStage ?? options.newStage;
   if (stageChanged && prevStage && nextStage) {
     extras.push(
-      `世界成熟度阶段从「${prevStage}」进入「${nextStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止「你应该…」类建议）。`,
+      `世界成熟度阶段从「${prevStage}」进入「${nextStage}」。追加一段见证者风格评价（须计入100字总量；评价神格行为，不评价玩家本人；禁止「你应该…」类建议）。`,
     );
   }
 
@@ -165,6 +173,8 @@ export function buildOracleSpeechPrompt(
 
 【硬约束】
 ${buildOracleSpeechClosingRules(options)}
+
+${ORACLE_LANGUAGE_STYLE}
 
 【当前世界画像】
 ${worldSnapshotText}
@@ -175,11 +185,11 @@ ${worldSnapshotText}
 【本轮事件】
 ${formatEvents(events)}
 
-${extras.length ? `【额外要求】\n${extras.join('\n')}` : ''}
+${extras.length ? `【额外要求】\n${extras.join('\n')}\n- 以上追加内容须计入100字总量` : ''}
 
 输出 JSON：
 {
-  "speech": "神谕者总结发言（100-200字，文学化叙事）"
+  "speech": "神谕者总结发言（≤100字）"
 }`;
 }
 
@@ -332,7 +342,7 @@ export function buildSilenceOracleSpeechPrompt(
   const nextStage = options?.newMaturityStage ?? options?.newStage;
   if (stageChanged && prevStage && nextStage) {
     extras.push(
-      `世界成熟度阶段从「${prevStage}」进入「${nextStage}」。追加一段见证者风格评价（评价神格行为，不评价玩家本人；禁止建议）。`,
+      `世界成熟度阶段从「${prevStage}」进入「${nextStage}」。追加一段见证者风格评价（须计入100字总量；评价神格行为，不评价玩家本人；禁止建议）。`,
     );
   }
 
@@ -346,8 +356,10 @@ export function buildSilenceOracleSpeechPrompt(
 ${closingRules}
 - 禁止直接评价玩家本人
 
+${ORACLE_LANGUAGE_STYLE}
+
 ${toneGuide}
-${extras.length ? `\n【额外要求】\n${extras.join('\n')}` : ''}
+${extras.length ? `\n【额外要求】\n${extras.join('\n')}\n- 以上追加内容须计入100字总量` : ''}
 
 【当前世界画像】
 ${worldSnapshotText}
@@ -357,6 +369,6 @@ ${formatEvents(events)}
 
 输出 JSON：
 {
-  "speech": "神谕者总结发言（100-200字）"
+  "speech": "神谕者总结发言（≤100字）"
 }`;
 }

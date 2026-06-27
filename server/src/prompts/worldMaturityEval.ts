@@ -34,6 +34,7 @@ function formatPreviousMaturity(m: WorldMaturity | undefined): string {
 export function buildWorldMaturityEvalPrompt(
   input: WorldMaturityEvalInput,
 ): string {
+  const prevOverall = input.previousMaturity?.overall ?? 5;
   return `你是世界成熟度评估器。评估文明五个维度的成长程度（0–100），并给出综合成熟度。
 
 【阶段区间】
@@ -56,10 +57,16 @@ ${formatPreviousMaturity(input.previousMaturity)}
 
 【规则】
 - 每维 0–100 整数；overall 为五维加权平均（可四舍五入）
-- 相对上一轮单维变化通常 ≤8；首轮可从 5 附近起步
-- 建设型神谕 + low 误解时，经济生产、社会凝聚可较快上升（+2~+4 额外倾向）
-- interpretation_outcome=extension 时，相关维度可较快上升（+3~+5）
-- misread 在萌芽/成长阶段若叙事含生产恶化，不得大幅扣分，应视为可控波折
+- 相对上一轮单维变化通常 ≤5；首轮可从 5 附近起步
+- 上一轮 overall=${prevOverall}；超过 50 后单轮 overall 总涨幅倾向 ≤4
+
+【分阶段增量（按本轮事件 outcome 与 drift）】
+- 萌芽：extension +2~+3；正向 misread（low，无生产恶化）+1~+2；负面 misread 不扣分
+- 成长：extension +2~+4；low/mid misread +0~+2；含生产恶化的 misread 最多 -1
+- 繁荣：extension +1~+3；mid misread +0~+1；high misread -1~-3
+- 神话：extension +1~+2；high/mythic misread -2~-5
+
+- 正向 misread：叙事无粮食崩溃/土地板结等生产恶化，可给小幅成长
 - 不要输出 stage（系统根据 overall 映射）
 
 输出 JSON：

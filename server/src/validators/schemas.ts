@@ -231,6 +231,7 @@ export interface ParseLayer2Context {
   roundNumber: number;
   lastMythicRound: number | null;
   maturityStage: MaturityStage;
+  maturityOverall?: number;
   recentOutcomes?: InterpretationOutcome[];
   currentOracleSeed?: OracleSeed;
 }
@@ -277,6 +278,7 @@ function normalizeLayer2Event(
     drift,
     causalNarrative: event.causal_narrative,
     maturityStage: context.maturityStage,
+    maturityOverall: context.maturityOverall,
     recentOutcomes,
     currentOracleSeed: context.currentOracleSeed,
   });
@@ -586,6 +588,7 @@ export const generateEventRequestSchema = z
     roundNumber: z.number().int().min(1),
     isSilenceRound: z.boolean().optional(),
     maturityStage: z.enum(['萌芽', '成长', '繁荣', '神话']).optional(),
+    maturityOverall: z.number().min(0).max(100).optional(),
   })
   .refine(
     (data) => data.isSilenceRound || data.currentOracleSeed != null,

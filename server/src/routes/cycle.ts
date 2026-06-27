@@ -18,6 +18,7 @@ import type {
 
 import { pickRandomFallback } from '@shared/oracleFallbacks.js';
 import { createInitialWorldMaturity } from '@shared/engine/maturity.js';
+import { buildOutcomeRetryHint } from '@shared/engine/driftByMaturity.js';
 
 import { chatWithRetry } from '../llm/deepseek.js';
 
@@ -76,6 +77,7 @@ import {
   validateCurrentOracleReferenced,
   validateWorldSnapshotGrowth,
   extractCausalOpening,
+  NarrativeValidationError,
 } from '../validators/narrativeValidation.js';
 
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
@@ -84,7 +86,7 @@ const router = Router();
 
 function extractRecentOutcomes(
   causalChain: Array<{ interpretation_outcome?: InterpretationOutcome }>,
-  limit = 3,
+  limit = 5,
 ): InterpretationOutcome[] {
   return causalChain
     .map((e) => e.interpretation_outcome)
@@ -114,6 +116,8 @@ router.post(
     const currentOracleSeed = body.currentOracleSeed as OracleSeed | undefined;
     const maturityStage: MaturityStage =
       body.maturityStage ?? createInitialWorldMaturity().stage;
+    const maturityOverall =
+      body.maturityOverall ?? createInitialWorldMaturity().overall;
     const recentChainTexts = causalChain.map((e) => String(e.chainText ?? ''));
     const recentCausalOpenings = recentChainTexts
       .slice(-3)
@@ -158,6 +162,7 @@ router.post(
             roundNumber,
             lastMythicRound,
             maturityStage,
+            maturityOverall,
             recentOutcomes,
             currentOracleSeed,
           });
@@ -181,6 +186,18 @@ router.post(
                 currentOracleSeed.oracle_text,
               );
             }
+          }
+          const primary = parsed.events[0]!;
+          const quotaHint = buildOutcomeRetryHint({
+            maturityStage,
+            maturityOverall,
+            recentOutcomes,
+            recentCausalTexts: recentChainTexts,
+            currentOutcome: primary.interpretation_outcome ?? 'misread',
+            currentCausalNarrative: primary.causal_narrative,
+          });
+          if (quotaHint) {
+            throw new NarrativeValidationError(quotaHint);
           }
           return parsed;
         },

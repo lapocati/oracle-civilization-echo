@@ -18,26 +18,6 @@
   justify-content: center;
 }
 
-.world-panel__bg-placeholder {
-  position: absolute;
-  inset: 0;
-  background: var(--color-bg-void);
-}
-
-.world-panel__bg-img {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-}
-
-.world-panel__bg-img[data-hidden='true'] {
-  display: none;
-}
-
 .world-panel__narrative {
   position: absolute;
   left: 50%;

@@ -106,17 +106,39 @@ function pickProcessingMessage(): string {
 
 function buildLayer2Fallback(
   activeWindow: OracleSeed[],
-  options?: { currentSeed?: OracleSeed; isSilence?: boolean },
+  options?: { currentSeed?: OracleSeed; isSilence?: boolean; roundNumber?: number },
 ): Layer2Response {
   const oracleIds = activeWindow.map((s) => s.id);
   const isSilence = options?.isSilence === true;
+  const roundNumber = options?.roundNumber ?? 1;
   const relatedText = options?.currentSeed?.oracle_text ?? '旧谕';
+  const anchor =
+    options?.currentSeed?.value_anchor ?? relatedText.slice(0, 6);
+
+  const silenceNarratives = [
+    '天空沉寂数日后，长老们召集青年按旧谕轮值田间。继而邻里效仿，添补了荒地的苗，渐渐稳住了一季的收成。',
+    '坊间议论神意，有人以为考验，有人以为遗弃。长老仍按旧约分派劳作，互助补种渐成惯例。',
+    '祭典前，祭司重读旧谕，青年自愿轮值守田。荒地的苗被补种，一季收成勉强稳住。',
+  ];
+  const extensionNarratives = [
+    `长老们将${anchor}写入村约，壮丁轮值修墙，礼俗由此初成。`,
+    `神谕传至村中，众人围绕${anchor}商议，继而效仿落实，协作渐成惯例。`,
+    `田埂上，人们按${anchor}的指引分工，添补了未尽的劳作，轮值之习自此确立。`,
+    `夜议时，长老宣读新旨，众人领会其意，村规在合力中悄然生长。`,
+  ];
+  const extensionSummaries = [
+    `${anchor}被写入村约，礼俗初成。`,
+    `众人落实${anchor}，协作成惯例。`,
+    `按${anchor}分工，轮值之习确立。`,
+    `领会新旨，村规悄然生长。`,
+  ];
+
   const summary = isSilence
     ? '人们开始回头翻找旧的神谕。'
-    : `人们开始以新的方式理解「${relatedText}」。`;
+    : extensionSummaries[roundNumber % extensionSummaries.length]!;
   const narrative = isSilence
-    ? '天空沉寂数日后，长老们召集青年按旧谕轮值田间。继而邻里效仿，添补了荒地的苗，渐渐稳住了一季的收成。'
-    : `新降下的神谕落入他们耳中，他们领会其意。继而邻里效仿，添补了未尽的劳作，于是村落里渐渐生出与此相关的礼俗与协作。`;
+    ? silenceNarratives[roundNumber % silenceNarratives.length]!
+    : extensionNarratives[roundNumber % extensionNarratives.length]!;
 
   return {
     events: [
@@ -700,9 +722,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
         roundNumber: nextRound,
         isSilenceRound: true,
         maturityStage: worldMaturity.stage,
+        maturityOverall: worldMaturity.overall,
       });
     } catch {
-      layer2 = buildLayer2Fallback(activeWindow, { isSilence: true });
+      layer2 = buildLayer2Fallback(activeWindow, { isSilence: true, roundNumber: nextRound });
     }
 
     await runPostLayer2Pipeline({
@@ -774,9 +797,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
           roundNumber: nextRound,
           isSilenceRound: false,
           maturityStage: worldMaturity.stage,
+          maturityOverall: worldMaturity.overall,
         });
       } catch {
-        layer2 = buildLayer2Fallback(activeWindow, { currentSeed });
+        layer2 = buildLayer2Fallback(activeWindow, { currentSeed, roundNumber: nextRound });
       }
 
       await runPostLayer2Pipeline({

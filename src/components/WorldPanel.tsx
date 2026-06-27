@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
-import bgVillage from '@assets/backgrounds/bg-village.png';
+import WorldBackground from './WorldBackground';
 import './WorldPanel.css';
-
-function hideBrokenImage(event: React.SyntheticEvent<HTMLImageElement>) {
-  event.currentTarget.dataset.hidden = 'true';
-}
 
 export default function WorldPanel() {
   const { causalNarrativeHistory, cyclePhase } = useGame();
@@ -23,13 +19,7 @@ export default function WorldPanel() {
   return (
     <section className="world-panel">
       <div className="world-panel__bg">
-        <div className="world-panel__bg-placeholder" />
-        <img
-          src={bgVillage}
-          alt=""
-          className="world-panel__bg-img"
-          onError={hideBrokenImage}
-        />
+        <WorldBackground />
       </div>
       {showContent && lines.length > 0 && (
         <div
