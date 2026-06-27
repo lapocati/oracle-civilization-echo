@@ -1,347 +1,700 @@
-.world-background {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.world-background__placeholder {
-  position: absolute;
-  inset: 0;
-  background: var(--color-bg-void);
-}
-
-.world-background__stage {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity var(--transition-default);
-  pointer-events: none;
-}
-
-.world-background__stage--active {
-  opacity: 1;
-}
-
-.world-background__band {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.world-background__band--sky {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    black 0%,
-    black 30%,
-    transparent 42%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    black 0%,
-    black 30%,
-    transparent 42%
-  );
-  animation: world-parallax-sky 32s ease-in-out infinite alternate;
-}
-
-.world-background__band--mid {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 24%,
-    black 36%,
-    black 64%,
-    transparent 76%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 24%,
-    black 36%,
-    black 64%,
-    transparent 76%
-  );
-  animation: world-parallax-mid 26s ease-in-out infinite alternate;
-}
-
-.world-background__band--near {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 58%,
-    black 70%,
-    black 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 58%,
-    black 70%,
-    black 100%
-  );
-  animation: world-parallax-near 20s ease-in-out infinite alternate;
-}
-
-.world-background__ken-burns {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: scale(1.03);
-  animation: world-ken-burns 48s ease-in-out infinite alternate;
-}
-
-.world-background__img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-}
-
-.world-background__img[data-hidden='true'] {
-  display: none;
-}
-
-.world-background__atmosphere {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.world-background__smoke {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(230, 227, 220, 0.06);
-  filter: blur(24px);
-}
-
-.world-background__smoke--a {
-  width: 38%;
-  height: 18%;
-  top: 18%;
-  left: 8%;
-  animation: world-smoke-drift-a 42s ease-in-out infinite alternate;
-}
-
-.world-background__smoke--b {
-  width: 28%;
-  height: 14%;
-  top: 32%;
-  right: 12%;
-  animation: world-smoke-drift-b 36s ease-in-out infinite alternate;
-}
-
-.world-background__ember {
-  position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    var(--color-gold-glow) 0%,
-    transparent 70%
-  );
-}
-
-.world-background__ember--a {
-  width: 12%;
-  height: 10%;
-  bottom: 28%;
-  left: 22%;
-  animation: world-ember-flicker-a 2.5s ease-in-out infinite alternate;
-}
-
-.world-background__ember--b {
-  width: 9%;
-  height: 8%;
-  bottom: 22%;
-  right: 30%;
-  animation: world-ember-flicker-b 3.2s ease-in-out infinite alternate;
-}
-
-.world-background[data-stage='2'] .world-background__ember,
-.world-background[data-stage='3'] .world-background__ember {
-  opacity: 0.85;
-}
-
-.world-background__mote {
-  position: absolute;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: var(--color-text-muted);
-  opacity: 0.25;
-}
-
-.world-background__mote--1 {
-  top: 22%;
-  left: 35%;
-  animation: world-mote-drift-1 52s linear infinite;
-}
-
-.world-background__mote--2 {
-  top: 40%;
-  left: 55%;
-  animation: world-mote-drift-2 58s linear infinite;
-}
-
-.world-background__mote--3 {
-  top: 55%;
-  left: 28%;
-  animation: world-mote-drift-3 48s linear infinite;
-}
-
-.world-background__mote--4 {
-  top: 30%;
-  left: 72%;
-  animation: world-mote-drift-4 62s linear infinite;
-}
-
-.world-background__mote--5 {
-  top: 65%;
-  left: 48%;
-  animation: world-mote-drift-5 55s linear infinite;
-}
-
-@keyframes world-ken-burns {
-  0% {
-    transform: scale(1.03) translate(0, 0);
-  }
-  100% {
-    transform: scale(1.03) translate(-0.4%, 0.3%);
-  }
-}
-
-@keyframes world-parallax-sky {
-  0% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-0.5px);
-  }
-}
-
-@keyframes world-parallax-mid {
-  0% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-1px);
-  }
-}
-
-@keyframes world-parallax-near {
-  0% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-2px);
-  }
-}
-
-@keyframes world-smoke-drift-a {
-  0% {
-    transform: translateX(0);
-    opacity: 0.35;
-  }
-  100% {
-    transform: translateX(4%);
-    opacity: 0.55;
-  }
-}
-
-@keyframes world-smoke-drift-b {
-  0% {
-    transform: translateX(0);
-    opacity: 0.3;
-  }
-  100% {
-    transform: translateX(-5%);
-    opacity: 0.5;
-  }
-}
-
-@keyframes world-ember-flicker-a {
-  0% {
-    opacity: 0.25;
-  }
-  100% {
-    opacity: 0.55;
-  }
-}
-
-@keyframes world-ember-flicker-b {
-  0% {
-    opacity: 0.2;
-  }
-  100% {
-    opacity: 0.5;
-  }
-}
-
-@keyframes world-mote-drift-1 {
-  0% {
-    transform: translate(0, 0);
-  }
-  100% {
-    transform: translate(12px, -18px);
-  }
-}
-
-@keyframes world-mote-drift-2 {
-  0% {
-    transform: translate(0, 0);
-  }
-  100% {
-    transform: translate(-10px, -22px);
-  }
-}
-
-@keyframes world-mote-drift-3 {
-  0% {
-    transform: translate(0, 0);
-  }
-  100% {
-    transform: translate(14px, -16px);
-  }
-}
-
-@keyframes world-mote-drift-4 {
-  0% {
-    transform: translate(0, 0);
-  }
-  100% {
-    transform: translate(-8px, -20px);
-  }
-}
-
-@keyframes world-mote-drift-5 {
-  0% {
-    transform: translate(0, 0);
-  }
-  100% {
-    transform: translate(10px, -24px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .world-background__stage {
-    transition: none;
-  }
-
-  .world-background__band--sky,
-  .world-background__band--mid,
-  .world-background__band--near,
-  .world-background__ken-burns,
-  .world-background__smoke,
-  .world-background__ember,
-  .world-background__mote {
-    animation: none;
-  }
-}
-
+.world-background {
+  --transition-bg-crossfade: 1.8s ease-in-out;
+
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+
+
+.world-background__placeholder {
+
+  position: absolute;
+
+  inset: 0;
+
+  background: var(--color-bg-void);
+
+}
+
+
+
+.world-background__stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--transition-bg-crossfade);
+  pointer-events: none;
+}
+
+.world-background__stage--visible {
+  opacity: 1;
+}
+
+.world-background__stage--no-transition {
+  transition: none;
+}
+
+.world-background__stage--incoming {
+  z-index: 1;
+}
+
+.world-background__stage--outgoing {
+  z-index: 0;
+}
+
+.world-background__stage--incoming:not(.world-background__stage--visible)
+  .world-background__ken-burns,
+.world-background__stage--incoming:not(.world-background__stage--visible)
+  .world-background__band {
+  animation-play-state: paused;
+}
+
+
+
+.world-background__band {
+
+  position: absolute;
+
+  inset: 0;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  overflow: hidden;
+
+}
+
+
+
+.world-background__band--sky {
+
+  -webkit-mask-image: linear-gradient(
+
+    to bottom,
+
+    black 0%,
+
+    black 30%,
+
+    transparent 42%
+
+  );
+
+  mask-image: linear-gradient(
+
+    to bottom,
+
+    black 0%,
+
+    black 30%,
+
+    transparent 42%
+
+  );
+
+  animation: world-parallax-sky 32s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background__band--mid {
+
+  -webkit-mask-image: linear-gradient(
+
+    to bottom,
+
+    transparent 24%,
+
+    black 36%,
+
+    black 64%,
+
+    transparent 76%
+
+  );
+
+  mask-image: linear-gradient(
+
+    to bottom,
+
+    transparent 24%,
+
+    black 36%,
+
+    black 64%,
+
+    transparent 76%
+
+  );
+
+  animation: world-parallax-mid 26s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background__band--near {
+
+  -webkit-mask-image: linear-gradient(
+
+    to bottom,
+
+    transparent 58%,
+
+    black 70%,
+
+    black 100%
+
+  );
+
+  mask-image: linear-gradient(
+
+    to bottom,
+
+    transparent 58%,
+
+    black 70%,
+
+    black 100%
+
+  );
+
+  animation: world-parallax-near 20s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background__ken-burns {
+
+  width: 100%;
+
+  height: 100%;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  transform: scale(1.03);
+
+  animation: world-ken-burns 48s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background__img {
+
+  display: block;
+
+  width: 100%;
+
+  height: 100%;
+
+  object-fit: contain;
+
+  object-position: center;
+
+}
+
+
+
+.world-background__img[data-hidden='true'] {
+
+  display: none;
+
+}
+
+
+
+.world-background__atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.world-background__atmosphere--crossfade {
+  animation: world-atmosphere-crossfade var(--transition-bg-crossfade) ease-in-out;
+}
+
+@keyframes world-atmosphere-crossfade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
+}
+
+
+
+.world-background__smoke {
+
+  position: absolute;
+
+  border-radius: 50%;
+
+  background: rgba(230, 227, 220, 0.06);
+
+  filter: blur(24px);
+
+}
+
+
+
+.world-background__smoke--a {
+
+  width: 38%;
+
+  height: 18%;
+
+  top: 18%;
+
+  left: 8%;
+
+  animation: world-smoke-drift-a 42s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background__smoke--b {
+
+  width: 28%;
+
+  height: 14%;
+
+  top: 32%;
+
+  right: 12%;
+
+  animation: world-smoke-drift-b 36s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background__ember {
+
+  position: absolute;
+
+  border-radius: 50%;
+
+  background: radial-gradient(
+
+    circle,
+
+    var(--color-gold-glow) 0%,
+
+    transparent 70%
+
+  );
+
+}
+
+
+
+.world-background__ember--a {
+
+  width: 12%;
+
+  height: 10%;
+
+  bottom: 28%;
+
+  left: 22%;
+
+  animation: world-ember-flicker-a 2.5s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background__ember--b {
+
+  width: 9%;
+
+  height: 8%;
+
+  bottom: 22%;
+
+  right: 30%;
+
+  animation: world-ember-flicker-b 3.2s ease-in-out infinite alternate;
+
+}
+
+
+
+.world-background[data-stage='2'] .world-background__ember,
+
+.world-background[data-stage='3'] .world-background__ember {
+
+  opacity: 0.85;
+
+}
+
+
+
+.world-background__mote {
+
+  position: absolute;
+
+  width: 2px;
+
+  height: 2px;
+
+  border-radius: 50%;
+
+  background: var(--color-text-muted);
+
+  opacity: 0.25;
+
+}
+
+
+
+.world-background__mote--1 {
+
+  top: 22%;
+
+  left: 35%;
+
+  animation: world-mote-drift-1 52s linear infinite;
+
+}
+
+
+
+.world-background__mote--2 {
+
+  top: 40%;
+
+  left: 55%;
+
+  animation: world-mote-drift-2 58s linear infinite;
+
+}
+
+
+
+.world-background__mote--3 {
+
+  top: 55%;
+
+  left: 28%;
+
+  animation: world-mote-drift-3 48s linear infinite;
+
+}
+
+
+
+.world-background__mote--4 {
+
+  top: 30%;
+
+  left: 72%;
+
+  animation: world-mote-drift-4 62s linear infinite;
+
+}
+
+
+
+.world-background__mote--5 {
+
+  top: 65%;
+
+  left: 48%;
+
+  animation: world-mote-drift-5 55s linear infinite;
+
+}
+
+
+
+@keyframes world-ken-burns {
+
+  0% {
+
+    transform: scale(1.03) translate(0, 0);
+
+  }
+
+  100% {
+
+    transform: scale(1.03) translate(-0.4%, 0.3%);
+
+  }
+
+}
+
+
+
+@keyframes world-parallax-sky {
+
+  0% {
+
+    transform: translateY(0);
+
+  }
+
+  100% {
+
+    transform: translateY(-0.5px);
+
+  }
+
+}
+
+
+
+@keyframes world-parallax-mid {
+
+  0% {
+
+    transform: translateY(0);
+
+  }
+
+  100% {
+
+    transform: translateY(-1px);
+
+  }
+
+}
+
+
+
+@keyframes world-parallax-near {
+
+  0% {
+
+    transform: translateY(0);
+
+  }
+
+  100% {
+
+    transform: translateY(-2px);
+
+  }
+
+}
+
+
+
+@keyframes world-smoke-drift-a {
+
+  0% {
+
+    transform: translateX(0);
+
+    opacity: 0.35;
+
+  }
+
+  100% {
+
+    transform: translateX(4%);
+
+    opacity: 0.55;
+
+  }
+
+}
+
+
+
+@keyframes world-smoke-drift-b {
+
+  0% {
+
+    transform: translateX(0);
+
+    opacity: 0.3;
+
+  }
+
+  100% {
+
+    transform: translateX(-5%);
+
+    opacity: 0.5;
+
+  }
+
+}
+
+
+
+@keyframes world-ember-flicker-a {
+
+  0% {
+
+    opacity: 0.25;
+
+  }
+
+  100% {
+
+    opacity: 0.55;
+
+  }
+
+}
+
+
+
+@keyframes world-ember-flicker-b {
+
+  0% {
+
+    opacity: 0.2;
+
+  }
+
+  100% {
+
+    opacity: 0.5;
+
+  }
+
+}
+
+
+
+@keyframes world-mote-drift-1 {
+
+  0% {
+
+    transform: translate(0, 0);
+
+  }
+
+  100% {
+
+    transform: translate(12px, -18px);
+
+  }
+
+}
+
+
+
+@keyframes world-mote-drift-2 {
+
+  0% {
+
+    transform: translate(0, 0);
+
+  }
+
+  100% {
+
+    transform: translate(-10px, -22px);
+
+  }
+
+}
+
+
+
+@keyframes world-mote-drift-3 {
+
+  0% {
+
+    transform: translate(0, 0);
+
+  }
+
+  100% {
+
+    transform: translate(14px, -16px);
+
+  }
+
+}
+
+
+
+@keyframes world-mote-drift-4 {
+
+  0% {
+
+    transform: translate(0, 0);
+
+  }
+
+  100% {
+
+    transform: translate(-8px, -20px);
+
+  }
+
+}
+
+
+
+@keyframes world-mote-drift-5 {
+
+  0% {
+
+    transform: translate(0, 0);
+
+  }
+
+  100% {
+
+    transform: translate(10px, -24px);
+
+  }
+
+}
+
+
+
+@media (prefers-reduced-motion: reduce) {
+  .world-background {
+    --transition-bg-crossfade: 1s ease-in-out;
+  }
+
+  .world-background__band--sky,
+
+  .world-background__band--mid,
+
+  .world-background__band--near,
+
+  .world-background__ken-burns,
+
+  .world-background__smoke,
+
+  .world-background__ember,
+
+  .world-background__mote {
+
+    animation: none;
+
+  }
+
+}
+
+
