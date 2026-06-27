@@ -36,7 +36,7 @@ export default function StatusPanelModal() {
         aria-label="关闭状态面板"
         onClick={closeStatusPanel}
       />
-      <div className="status-panel-modal__panel border-subtle">
+      <div className="status-panel-modal__panel border-subtle scroll-subtle">
         <button
           type="button"
           className="status-panel-modal__close"

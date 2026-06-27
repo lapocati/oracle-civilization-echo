@@ -40,6 +40,7 @@ import {
   evaluateState,
   fetchMythicEchoVillager,
   fetchSilenceStatusVillagers,
+  formatChronicleText,
   generateEvent,
   generateNarrative,
   generateWorldSnapshot,
@@ -608,8 +609,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
           chronicle: {
             id: `c-fb-${Date.now()}`,
             text: input.wasSilence
-              ? `第${input.nextRound}纪元，天空沉寂，旧谕被重新解读。`
-              : `第${input.nextRound}纪元，世界在神谕下悄然偏移。`,
+              ? formatChronicleText(input.nextRound, '天空沉寂，旧谕被重新解读。')
+              : formatChronicleText(input.nextRound, '世界在神谕下悄然偏移。'),
             relatedEventId: events[0]?.id ?? '',
             timestamp: Date.now(),
           },

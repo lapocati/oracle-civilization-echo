@@ -1,7 +1,24 @@
 import type { GeneratedEvent, MaturityStage, OracleSeed } from '@shared/types.js';
 import { FIXED_PERSPECTIVES } from '@shared/engine/config.js';
+import { chroniclePrefix } from '@shared/engine/chronicle.js';
 
 export { FIXED_PERSPECTIVES };
+
+const PERSPECTIVE_VOICE_GUIDE: Record<string, string> = {
+  农夫: '关注土地、收成、季节、牲畜与日常劳作；语气朴实、具体、贴近地面。',
+  工匠: '关注器物、建造、手艺与材料；语气务实、讲究细节与工艺。',
+  祭司: '关注仪式、征兆、神意解读与禁忌；语气庄重、带隐喻。',
+  商旅: '关注路途、交易、外乡见闻与流动信息；语气开阔、比较式。',
+  长者: '关注记忆、传统、聚落秩序与过往教训；语气沉稳、常引旧日。',
+};
+
+function formatPerspectiveVoiceGuide(perspectives: string[]): string {
+  const lines = perspectives.map((p) => {
+    const guide = PERSPECTIVE_VOICE_GUIDE[p];
+    return guide ? `- ${p}：${guide}` : `- ${p}`;
+  });
+  return `【身份语气指引（每条发言须体现对应身份，但禁止直呼身份）】\n${lines.join('\n')}`;
+}
 
 function formatEvents(events: [GeneratedEvent, GeneratedEvent]): string {
   const unique =
@@ -30,6 +47,8 @@ ${formatEvents(events)}
 
 【必须使用的身份视角（每条发言对应一个，不可重复）】
 ${perspectives.slice(0, villagerCount).join('、')}
+
+${formatPerspectiveVoiceGuide(perspectives.slice(0, villagerCount))}
 
 【叙事一致性锁】
 发言必须可追溯到：世界画像 + eventSummary + causal_narrative。禁止引入无关新设定。
@@ -69,7 +88,7 @@ ${formatEvents(events)}
   "relatedEventIndex": 0
 }
 
-当前回合数：${roundNumber}（前缀将是"第${roundNumber}纪元，"）`;
+当前回合数：${roundNumber}（前缀将是"${chroniclePrefix(roundNumber)}"）`;
 }
 
 export interface OracleSpeechOptions {
@@ -183,6 +202,8 @@ ${toneHint}
 【必须使用的身份视角（不可重复）】
 ${perspectives.slice(0, count).join('、')}
 
+${formatPerspectiveVoiceGuide(perspectives.slice(0, count))}
+
 【约束】
 - 每条 ≤60 字（含标点）
 - 只描述所见所感
@@ -214,6 +235,8 @@ ${formatEvents(events)}
 
 【必须使用的身份视角（不可重复）】
 ${perspectives.slice(0, count).join('、')}
+
+${formatPerspectiveVoiceGuide(perspectives.slice(0, count))}
 
 【约束】
 - 每条 ≤60 字
@@ -251,7 +274,7 @@ ${formatEvents(events)}
   "relatedEventIndex": 0
 }
 
-当前回合数：${roundNumber}`;
+当前回合数：${roundNumber}（前缀将是"${chroniclePrefix(roundNumber)}"）`;
 }
 
 export function buildMythicEchoVillagerPrompt(
@@ -269,6 +292,8 @@ ${formatEvents(events)}
 
 【身份视角】
 ${perspective}
+
+${formatPerspectiveVoiceGuide([perspective])}
 
 【约束】
 - 1 条，≤60 字（含标点）

@@ -1,4 +1,6 @@
 export * from './config.js';
+export * from './chineseNumeral.js';
+export * from './chronicle.js';
 export * from './oracleLibrary.js';
 export * from './maturity.js';
 export * from './driftByMaturity.js';

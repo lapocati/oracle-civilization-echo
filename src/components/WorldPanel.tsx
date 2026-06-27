@@ -34,7 +34,7 @@ export default function WorldPanel() {
       {showContent && lines.length > 0 && (
         <div
           ref={scrollRef}
-          className="world-panel__narrative"
+          className="world-panel__narrative scroll-subtle"
           aria-live="polite"
         >
           {lines.map((text, index) => (

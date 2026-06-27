@@ -1,11 +1,12 @@
 .game-top-bar {
+  position: relative;
   height: var(--layout-topbar);
   min-height: var(--layout-topbar);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   padding: 0 1rem;
-  background: var(--color-bg-void);
+  background: transparent;
   border-left: none;
   border-right: none;
 }
@@ -24,6 +25,8 @@
 }
 
 .game-top-bar__action {
+  position: relative;
+  z-index: var(--z-interactive-chrome);
   font-family: var(--font-body);
   font-size: 0.75rem;
   color: var(--color-text-body);

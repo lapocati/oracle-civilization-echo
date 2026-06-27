@@ -350,12 +350,9 @@ export function getDominantDimensions(
   );
 }
 
-export function formatChronicleText(roundNumber: number, suffix: string): string {
-  const prefix = `第${roundNumber}纪元，`;
-  const maxSuffixLen = 30 - prefix.length;
-  const trimmed = suffix.slice(0, Math.max(0, maxSuffixLen));
-  return `${prefix}${trimmed}`;
-}
+import { formatChronicleText } from '@shared/engine/chronicle.js';
+
+export { formatChronicleText };
 
 export function inferCategoryFromText(text: string): OracleCategory {
   const keywords: Array<[OracleCategory, string[]]> = [

@@ -31,4 +31,7 @@
 
   --radius-panel: 12px;
   --transition-default: 1s ease;
+
+  --z-portrait: 8;
+  --z-interactive-chrome: 20;
 }

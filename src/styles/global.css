@@ -52,6 +52,28 @@ body::after {
   border: 1px solid var(--color-border-subtle);
 }
 
+.scroll-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.scroll-subtle::-webkit-scrollbar {
+  width: 5px;
+}
+
+.scroll-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-subtle::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+.scroll-subtle:hover::-webkit-scrollbar-thumb {
+  background: rgba(200, 169, 107, 0.25);
+}
+
 .img-fallback-wrap {
   position: relative;
   overflow: hidden;

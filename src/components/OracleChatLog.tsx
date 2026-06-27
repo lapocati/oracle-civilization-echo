@@ -16,7 +16,7 @@ export default function OracleChatLog() {
 
   return (
     <div className="oracle-chat-log border-subtle" aria-label="神谕对话记录">
-      <div className="oracle-chat-log__scroll">
+      <div className="oracle-chat-log__scroll scroll-subtle">
         {chatLog.map((msg) => (
           <div
             key={msg.id}
