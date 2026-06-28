@@ -1,18 +1,21 @@
+import type { CSSProperties } from 'react';
 import {
   perspectiveToCharacterRole,
   ROLE_BORDER_COLORS,
   ROLE_LABELS,
+  AVATAR_BY_ROLE,
 } from '../game';
 import type { CharacterRole } from '../game';
 import { useGame } from '../context/GameContext';
 import './VillagerPanel.css';
 
-function VillagerAvatar({ borderColor }: { borderColor: string }) {
+function VillagerAvatarSvg({ borderColor }: { borderColor: string }) {
   return (
     <svg
       viewBox="0 0 48 48"
-      className="villager-panel__avatar"
+      className="villager-panel__avatar villager-panel__avatar--svg"
       aria-hidden="true"
+      style={{ '--avatar-border': borderColor } as CSSProperties}
     >
       <circle
         cx="24"
@@ -29,6 +32,31 @@ function VillagerAvatar({ borderColor }: { borderColor: string }) {
         opacity="0.4"
       />
     </svg>
+  );
+}
+
+function VillagerAvatar({
+  role,
+  borderColor,
+}: {
+  role: CharacterRole;
+  borderColor: string;
+}) {
+  const src = AVATAR_BY_ROLE[role];
+  const style = { '--avatar-border': borderColor } as CSSProperties;
+
+  if (!src) {
+    return <VillagerAvatarSvg borderColor={borderColor} />;
+  }
+
+  return (
+    <img
+      src={src}
+      alt=""
+      className="villager-panel__avatar"
+      style={style}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -55,21 +83,27 @@ export default function VillagerPanel() {
       className={`villager-panel border-subtle ${visible ? 'villager-panel--visible' : ''}`}
     >
       {visible &&
-        currentVillagers.map((villager, index) => (
-          <article
-            key={`${villager.perspective}-${index}`}
-            className="villager-panel__card"
-            style={{ animationDelay: `${index * 0.3}s` }}
-          >
-            <VillagerAvatar borderColor={perspectiveBorder(villager.perspective)} />
-            <h3 className="villager-panel__role font-title">
-              {perspectiveLabel(villager.perspective)}
-            </h3>
-            <p className="villager-panel__quote">
-              &ldquo;{villager.lineText}&rdquo;
-            </p>
-          </article>
-        ))}
+        currentVillagers.map((villager, index) => {
+          const role = perspectiveToCharacterRole(villager.perspective);
+          return (
+            <article
+              key={`${villager.perspective}-${index}`}
+              className="villager-panel__card"
+              style={{ animationDelay: `${index * 0.3}s` }}
+            >
+              <VillagerAvatar
+                role={role}
+                borderColor={perspectiveBorder(villager.perspective)}
+              />
+              <h3 className="villager-panel__role font-title">
+                {perspectiveLabel(villager.perspective)}
+              </h3>
+              <p className="villager-panel__quote">
+                &ldquo;{villager.lineText}&rdquo;
+              </p>
+            </article>
+          );
+        })}
       {!visible && (
         <p className="villager-panel__empty">村民正在聚集……</p>
       )}

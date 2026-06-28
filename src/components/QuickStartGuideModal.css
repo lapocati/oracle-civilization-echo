@@ -97,7 +97,7 @@
 .quick-start-guide__node-body {
   font-family: var(--font-body);
   font-size: 0.75rem;
-  color: var(--color-text-muted);
+  color: var(--color-text-body);
   line-height: 1.55;
   margin: 0;
   white-space: pre-line;

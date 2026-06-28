@@ -9,7 +9,7 @@
 ```
 assets/
 ├── oracle/           # Oracle 神明相关
-├── avatars/          # 六角色剪影（待制作）
+├── avatars/          # 六角色头像（五角色已完成，warrior 待制作）
 ├── backgrounds/      # 文明阶段背景（待制作）
 ├── icons/            # 四维图标、UI 符号（待制作）
 ├── slots/            # 神谕槽石碑（待制作）
@@ -38,7 +38,7 @@ assets/
 | 已完成 | P0-A | `oracle/oracle-reference.png` |
 | 已完成 | P0-B | `oracle/oracle-portrait-ui.png` |
 | 待制作 | P0-C | Oracle 五态（CSS filter / mask + 可选局部 overlay，不生成五张完整立绘） |
-| 待制作 | P0-D | 六角色剪影 ×6 |
+| 待制作 | P0-D | 六角色剪影 ×6（五角色头像已完成，warrior 待制作） |
 | 待制作 | P0-E | 文明背景静帧 ×5–7 |
 | 待制作 | P0-F | 四维图标 ×4 |
 | 待制作 | P0-G | 神谕槽石碑 ×2 |

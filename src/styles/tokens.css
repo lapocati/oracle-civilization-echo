@@ -7,9 +7,12 @@
   --color-gold-glow: rgba(200, 169, 107, 0.35);
   --color-border-subtle: rgba(255, 255, 255, 0.08);
 
+  --bg-atmosphere-image: url('../../assets/backgrounds/bg-atmosphere.png');
+  --bg-atmosphere-position: center;
+  --bg-atmosphere-size: cover;
+
   --bg-atmosphere:
-    radial-gradient(circle at top center, rgba(200, 169, 107, 0.04), transparent 60%),
-    radial-gradient(circle at bottom center, rgba(255, 255, 255, 0.015), transparent 70%),
+    var(--bg-atmosphere-image) var(--bg-atmosphere-position) / var(--bg-atmosphere-size) no-repeat,
     var(--color-bg-void);
 
   --layout-topbar: 8vh;

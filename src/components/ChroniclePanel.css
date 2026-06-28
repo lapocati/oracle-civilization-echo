@@ -8,7 +8,7 @@
   justify-content: center;
   gap: 0.15rem;
   padding: 0 1.5rem;
-  background: var(--color-bg-void);
+  background: transparent;
   border-left: none;
   border-right: none;
 }
@@ -31,6 +31,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 12px rgba(8, 8, 8, 0.85);
 }
 
 .chronicle-panel__cursor {

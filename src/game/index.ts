@@ -91,6 +91,7 @@ export {
   ROLE_BORDER_COLORS,
   SILENCE_PLAYER_LABEL,
 } from './roleStyles';
+export { AVATAR_BY_ROLE } from './avatarAssets';
 
 // Shared engine re-exports for UI / Phase 3
 export { buildTendencyBars, valueToBar, valueToDegreeLabel } from '@shared/engine';

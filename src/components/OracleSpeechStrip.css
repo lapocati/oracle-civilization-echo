@@ -4,7 +4,7 @@
   margin: 0 0.5rem 0.5rem;
   z-index: 12;
   padding: 0.5rem 0.65rem;
-  background: rgba(8, 8, 8, 0.85);
+  background: transparent;
   border-radius: var(--radius-panel);
   font-family: var(--font-oracle);
   font-size: 0.75rem;
@@ -34,6 +34,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin: 0;
+  text-shadow: 0 1px 12px rgba(8, 8, 8, 0.85);
 }
 
 .oracle-speech-strip--reveal {

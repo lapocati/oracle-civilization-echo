@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import WorldBackground from './WorldBackground';
 import EventNarrativeLine from './EventNarrativeLine';
+import CivilizationScrollVideo from './CivilizationScrollVideo';
 import './WorldPanel.css';
 
 export default function WorldPanel() {
@@ -49,6 +50,7 @@ export default function WorldPanel() {
           ))}
         </div>
       )}
+      <CivilizationScrollVideo />
     </section>
   );
 }

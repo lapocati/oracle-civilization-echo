@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "key-oracle-portrait": "node scripts/key-oracle-portrait.mjs"
+    "key-oracle-portrait": "node scripts/key-oracle-portrait.mjs",
+    "key-oracle-reference": "node scripts/key-oracle-portrait.mjs assets/oracle/oracle-reference.png",
+    "process-villager-avatars": "node scripts/process-villager-avatars.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

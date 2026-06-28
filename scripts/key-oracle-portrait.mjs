@@ -5,7 +5,8 @@ import sharp from 'sharp';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const THRESHOLD = 24;
-const targetPath = path.resolve(__dirname, '../assets/oracle/oracle-portrait-ui.png');
+const defaultPath = path.resolve(__dirname, '../assets/oracle/oracle-portrait-ui.png');
+const targetPath = path.resolve(process.cwd(), process.argv[2] ?? defaultPath);
 
 function readPngColorType(buffer) {
   if (!buffer.slice(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) {

@@ -7,7 +7,7 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.35rem 1rem;
-  background: var(--color-bg-void);
+  background: transparent;
   border-left: none;
   border-right: none;
   border-bottom: none;
@@ -24,7 +24,7 @@
   justify-content: center;
   gap: 0.15rem;
   padding: 0.35rem 0.5rem;
-  background: var(--color-bg-void);
+  background: transparent;
   border: 1px solid rgba(200, 169, 107, 0.9);
   border-radius: 2px;
   box-shadow:
