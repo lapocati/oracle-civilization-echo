@@ -115,12 +115,57 @@
   text-shadow: 0 0 24px var(--color-gold-glow);
 }
 
+.title-screen__cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .title-screen__cta .altar-oracle-button__label {
   font-size: 0.9rem;
 }
 
 .title-screen__cta .altar-oracle-button__line {
   min-width: 8.5rem;
+}
+
+.title-screen__guide-trigger {
+  margin-top: 0.75rem;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  color: rgba(200, 169, 107, 0.55);
+  cursor: pointer;
+  position: relative;
+  transition: var(--transition-default);
+}
+
+.title-screen__guide-trigger::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: var(--color-gold-primary);
+  opacity: 0;
+  box-shadow: 0 1px 8px var(--color-gold-glow);
+  transition: var(--transition-default);
+}
+
+.title-screen__guide-trigger:hover:not(:disabled) {
+  color: rgba(200, 169, 107, 0.75);
+}
+
+.title-screen__guide-trigger:hover:not(:disabled)::after {
+  opacity: 0.6;
+}
+
+.title-screen__guide-trigger:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 
 .title-screen__tagline {
@@ -260,5 +305,13 @@
 
   .title-screen__tagline {
     max-width: 18rem;
+  }
+
+  .title-screen__cta {
+    align-items: center;
+  }
+
+  .title-screen__guide-trigger {
+    text-align: center;
   }
 }

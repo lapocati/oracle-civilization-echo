@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import oracleReference from '@assets/oracle/oracle-reference.png';
 import AltarOracleButton from '../components/AltarOracleButton';
+import QuickStartGuideModal from '../components/QuickStartGuideModal';
 import { useGame } from '../context/GameContext';
 import './TitleScreen.css';
 
@@ -9,6 +10,7 @@ const RUNE_COUNT = 5;
 export default function TitleScreen() {
   const { startGame } = useGame();
   const [exiting, setExiting] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const handleStart = useCallback(() => {
     if (exiting) return;
@@ -48,8 +50,21 @@ export default function TitleScreen() {
             label="开始"
             disabled={exiting}
           />
+          <button
+            type="button"
+            className="title-screen__guide-trigger"
+            onClick={() => setGuideOpen(true)}
+            disabled={exiting}
+            aria-haspopup="dialog"
+          >
+            快速了解（?）
+          </button>
         </div>
       </div>
+
+      {guideOpen ? (
+        <QuickStartGuideModal onClose={() => setGuideOpen(false)} />
+      ) : null}
 
       <div className="title-screen__runes" aria-hidden="true">
         {Array.from({ length: RUNE_COUNT }, (_, i) => (
