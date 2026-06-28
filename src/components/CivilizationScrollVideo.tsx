@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import scrollVideo from '@assets/videos/civilization-scroll.mp4';
-import UiButton from './UiButton';
+import AltarOracleButton from './AltarOracleButton';
 import './CivilizationScrollVideo.css';
 
 export default function CivilizationScrollVideo() {
@@ -35,12 +35,12 @@ export default function CivilizationScrollVideo() {
   return (
     <>
       {!isOpen && (
-        <UiButton
-          className="civilization-scroll-trigger ui-button--compact"
-          onClick={open}
-        >
-          生成你的文明绘卷
-        </UiButton>
+        <div className="civilization-scroll-trigger">
+          <AltarOracleButton
+            label="生成你的文明绘卷"
+            onClick={open}
+          />
+        </div>
       )}
       {isOpen && (
         <div

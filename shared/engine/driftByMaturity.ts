@@ -150,8 +150,8 @@ export function buildPolarityOutcomeHint(
   const early = EARLY_STAGES.includes(stage);
   if (polarity === 'benign') {
     return early
-      ? 'benign 神谕：misread 可歪打正着（轮值、节庆、小习惯），但须有曲解/听岔措辞；extension 写积极落实'
-      : 'benign 神谕：misread 可写仪式僵化、派系纷争；extension 写积极落实，可有小代价';
+      ? 'benign 神谕：misread 可歪打正着（轮值、节庆、小习惯），但须有曲解/听岔措辞，挫折须来自误解本身（如听岔份额、搞错对象）；禁止变质/偷懒等无关事故；extension 写积极落实，勿编造意外损害'
+      : 'benign 神谕：misread 可写仪式僵化、派系纷争，挫折须与误解或解读过度直接相关；extension 写积极落实，代价仅来自落实过程，禁止无关事故';
   }
   if (polarity === 'malign') {
     return early

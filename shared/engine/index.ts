@@ -6,6 +6,7 @@ export * from './maturity.js';
 export * from './driftByMaturity.js';
 export * from './oracleInput.js';
 export * from './oraclePolarity.js';
+export * from './narrativeAnchoring.js';
 export * from './driftBands.js';
 export * from './windowTension.js';
 export * from './dimensionDelta.js';

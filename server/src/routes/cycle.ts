@@ -19,6 +19,7 @@ import type {
 import { pickRandomFallback } from '@shared/oracleFallbacks.js';
 import { createInitialWorldMaturity } from '@shared/engine/maturity.js';
 import { buildOutcomeRetryHint } from '@shared/engine/driftByMaturity.js';
+import { detectUnmooredComplication } from '@shared/engine/narrativeAnchoring.js';
 import { resolveOraclePolarity } from '@shared/engine/oraclePolarity.js';
 
 import { chatWithRetry } from '../llm/deepseek.js';
@@ -192,6 +193,14 @@ router.post(
           const oraclePolarity = currentOracleSeed
             ? resolveOraclePolarity(currentOracleSeed)
             : 'neutral';
+          const anchoringHint = detectUnmooredComplication({
+            causalNarrative: primary.causal_narrative,
+            interpretationOutcome: primary.interpretation_outcome ?? 'misread',
+            polarity: oraclePolarity,
+          });
+          if (anchoringHint) {
+            throw new NarrativeValidationError(anchoringHint);
+          }
           const quotaHint = buildOutcomeRetryHint({
             maturityStage,
             maturityOverall,
