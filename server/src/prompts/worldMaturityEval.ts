@@ -61,12 +61,13 @@ ${formatPreviousMaturity(input.previousMaturity)}
 - 上一轮 overall=${prevOverall}；超过 50 后单轮 overall 总涨幅倾向 ≤4
 
 【分阶段增量（按本轮事件 outcome 与 drift）】
-- 萌芽：extension +2~+3；正向 misread（low，无生产恶化）+1~+2；负面 misread 不扣分
-- 成长：extension +2~+4；low/mid misread +0~+2；含生产恶化的 misread 最多 -1
-- 繁荣：extension +1~+3；mid misread +0~+1；high misread -1~-3
-- 神话：extension +1~+2；high/mythic misread -2~-5
+- 萌芽：benign extension +2~+3；benign misread（low，无全局生产恶化）+1~+2；malign extension/misread 造成局部损害时单维 -1~0，overall 不涨
+- 成长：benign extension +2~+4；low/mid misread +0~+2；含全局生产恶化的 misread 最多 -1
+- 繁荣：extension +1~+3（须结合叙事实际后果）；mid misread +0~+1；high misread -1~-3
+- 神话：extension +1~+2（须结合叙事实际后果）；high/mythic misread -2~-5
 
-- 正向 misread：叙事无粮食崩溃/土地板结等生产恶化，可给小幅成长
+- 不要假定 extension 必涨分；malign 神谕被忠实执行且产生损害时，相关维度可下降
+- 正向 misread：叙事无粮食崩溃/土地板结等全局生产恶化，可给小幅成长
 - 不要输出 stage（系统根据 overall 映射）
 
 输出 JSON：

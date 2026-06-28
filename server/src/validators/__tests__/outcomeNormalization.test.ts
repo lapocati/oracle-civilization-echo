@@ -45,7 +45,7 @@ describe('parseLayer2Output outcome normalization', () => {
     expect(result.events[0]!.interpretation_drift).toBe('low');
   });
 
-  it('flips negative production misread to extension in 萌芽', () => {
+  it('keeps negative production misread in 萌芽 (no flip)', () => {
     const result = parseLayer2Output(
       {
         events: [
@@ -63,7 +63,7 @@ describe('parseLayer2Output outcome normalization', () => {
       },
       baseContext,
     );
-    expect(result.events[0]!.interpretation_outcome).toBe('extension');
+    expect(result.events[0]!.interpretation_outcome).toBe('misread');
     expect(result.events[0]!.interpretation_drift).toBe('low');
   });
 

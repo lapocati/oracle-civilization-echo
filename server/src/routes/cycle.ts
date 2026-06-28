@@ -19,6 +19,7 @@ import type {
 import { pickRandomFallback } from '@shared/oracleFallbacks.js';
 import { createInitialWorldMaturity } from '@shared/engine/maturity.js';
 import { buildOutcomeRetryHint } from '@shared/engine/driftByMaturity.js';
+import { resolveOraclePolarity } from '@shared/engine/oraclePolarity.js';
 
 import { chatWithRetry } from '../llm/deepseek.js';
 
@@ -188,6 +189,9 @@ router.post(
             }
           }
           const primary = parsed.events[0]!;
+          const oraclePolarity = currentOracleSeed
+            ? resolveOraclePolarity(currentOracleSeed)
+            : 'neutral';
           const quotaHint = buildOutcomeRetryHint({
             maturityStage,
             maturityOverall,
@@ -195,6 +199,7 @@ router.post(
             recentCausalTexts: recentChainTexts,
             currentOutcome: primary.interpretation_outcome ?? 'misread',
             currentCausalNarrative: primary.causal_narrative,
+            currentOraclePolarity: oraclePolarity,
           });
           if (quotaHint) {
             throw new NarrativeValidationError(quotaHint);

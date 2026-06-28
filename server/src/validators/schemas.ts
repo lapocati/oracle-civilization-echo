@@ -38,6 +38,7 @@ import {
   isLeakedOracleText,
   isValidFreeOracleInput,
 } from '@shared/engine/oracleInput.js';
+import { inferOraclePolarity, resolveOraclePolarity } from '@shared/engine/oraclePolarity.js';
 import { driftBandToLegacyNumber } from './narrativeValidation.js';
 
 const oracleCategorySchema = z.enum([
@@ -90,6 +91,7 @@ export const layer1OutputSchema = z.object({
     'question',
   ]),
   value_anchor: valueAnchorSchema,
+  polarity: z.enum(['benign', 'malign', 'neutral']).optional(),
 });
 
 const interpretationDriftSchema = z.enum(['low', 'mid', 'high', 'mythic']);
@@ -221,9 +223,17 @@ export function parseLayer1Output(raw: unknown) {
   if (isLeakedOracleText(parsed.oracle_text)) {
     throw new Error('oracle_text 含无效占位内容');
   }
+  const polarity =
+    parsed.polarity ??
+    inferOraclePolarity({
+      oracle_text: parsed.oracle_text,
+      intensity: parsed.intensity,
+      cognitive_operation: parsed.cognitive_operation,
+    });
   return {
     ...parsed,
     intensity: clamp01(parsed.intensity),
+    polarity,
   };
 }
 
@@ -408,7 +418,39 @@ export function buildPlaceholderLayer2(
   currentSeed: OracleSeed,
   roundNumber = 1,
 ): Layer2Response {
+  const polarity = resolveOraclePolarity(currentSeed);
   const anchor = currentSeed.value_anchor || currentSeed.oracle_text.slice(0, 6);
+
+  if (polarity === 'malign') {
+    const malignNarratives = [
+      `祭典前，长老听岔了${anchor}之谕，只敢在村口象征性献出一捧谷物，众人畏惧拖延，几户人家短期缺粮。`,
+      `坊间曲解${anchor}之意，各执一词，仅勒令弱者迁往荒坡，村落气氛压抑。`,
+      `夜议时，有人穿凿附会${anchor}，青年畏惧不敢全力执行，礼俗在犹豫中留下局部损耗。`,
+    ];
+    const malignSummaries = [
+      '新谕被畏惧曲解，局部损耗。',
+      '曲解新谕，弱者受压。',
+      '穿凿附会，执行缩水。',
+    ];
+    const idx = roundNumber % malignNarratives.length;
+    const event: GeneratedEvent = {
+      eventSummary: malignSummaries[idx]!,
+      causal_narrative: malignNarratives[idx]!.slice(0, 150),
+      misinterpretationRationale: '恶意神谕被畏惧曲解，执行缩水，害处局部可控。',
+      interpretation_outcome: 'misread',
+      interpretation_drift: 'low',
+      relatedOracleIds: [currentSeed.id],
+      isMythicEvent: false,
+      memoryTreeNodes: [],
+    };
+    return {
+      events: [event],
+      delta: {},
+      interpretation_drift: driftBandToLegacyNumber('low'),
+      isMythicRelease: false,
+    };
+  }
+
   const templates = [
     `长老们将${anchor}写入村约，壮丁轮值修墙，礼俗由此初成。`,
     `神谕传至村中，众人围绕${anchor}商议，继而效仿落实，协作渐成惯例。`,

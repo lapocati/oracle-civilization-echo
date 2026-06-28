@@ -43,7 +43,7 @@ ${formatPreviousState(input.previousHiddenState)}
 - 每个维度输出 0–100 整数
 - 相对上一轮可有 ±15 以内合理波动
 - 必须与世界画像和本轮因果叙述一致
-- interpretation_outcome=extension 时，倾向与神谕 value_anchor 方向一致微调
+- interpretation_outcome=extension 时，倾向与神谕 value_anchor 方向一致微调；若叙事为 malign 神谕的忠实执行且产生损害，按实际后果调整（如战争倾向↑、生命价值↓）
 - 不要输出 drift_pressure
 
 输出 JSON：

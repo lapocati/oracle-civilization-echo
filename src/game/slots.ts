@@ -33,6 +33,7 @@ export function buildOracleSeed(
     interpretation_scope: template.interpretation_scope,
     cognitive_operation: template.cognitive_operation,
     value_anchor: template.value_anchor,
+    polarity: template.polarity,
     createdAt: Date.now(),
     isInActiveSlot: true,
     isActive: true,
@@ -48,6 +49,7 @@ export function buildFreeformSeed(
     | 'interpretation_scope'
     | 'cognitive_operation'
     | 'value_anchor'
+    | 'polarity'
   >,
 ): OracleSeed {
   return {
@@ -59,6 +61,7 @@ export function buildFreeformSeed(
     interpretation_scope: partial.interpretation_scope,
     cognitive_operation: partial.cognitive_operation,
     value_anchor: partial.value_anchor,
+    polarity: partial.polarity,
     createdAt: Date.now(),
     isInActiveSlot: true,
     isActive: true,

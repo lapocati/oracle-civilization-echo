@@ -48,6 +48,7 @@ router.post(
       interpretation_scope: result.interpretation_scope,
       cognitive_operation: result.cognitive_operation,
       value_anchor: result.value_anchor,
+      polarity: result.polarity,
       createdAt: Date.now(),
       isActive: true,
     };

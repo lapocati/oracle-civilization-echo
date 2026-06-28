@@ -5,6 +5,7 @@ export * from './oracleLibrary.js';
 export * from './maturity.js';
 export * from './driftByMaturity.js';
 export * from './oracleInput.js';
+export * from './oraclePolarity.js';
 export * from './driftBands.js';
 export * from './windowTension.js';
 export * from './dimensionDelta.js';

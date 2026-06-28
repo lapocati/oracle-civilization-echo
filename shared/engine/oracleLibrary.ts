@@ -7,6 +7,7 @@ import {
   ORACLE_SLOT_CAPACITY,
   ORACLE_SLOT_WEIGHT,
 } from './config.js';
+import { withOraclePolarity } from './oraclePolarity.js';
 
 export interface OracleLibraryState {
   activeSlots: OracleSeed[];
@@ -15,11 +16,11 @@ export interface OracleLibraryState {
 
 export function normalizeOracleSeed(seed: OracleSeed): OracleSeed {
   const inSlot = seed.isInActiveSlot ?? seed.isActive ?? false;
-  return {
+  return withOraclePolarity({
     ...seed,
     isInActiveSlot: inSlot,
     weight: inSlot ? ORACLE_SLOT_WEIGHT : (seed.weight ?? ORACLE_LIBRARY_WEIGHT_TIER_1),
-  };
+  });
 }
 
 export function getLibraryWeightForPosition(positionFromNewest: number): OracleWeight {

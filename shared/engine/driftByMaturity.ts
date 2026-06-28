@@ -2,8 +2,12 @@ import type {
   InterpretationDrift,
   InterpretationOutcome,
   MaturityStage,
+  OraclePolarity,
   OracleSeed,
 } from '../types.js';
+import { resolveOraclePolarity } from './oraclePolarity.js';
+
+export { isAntagonisticOracle } from './oraclePolarity.js';
 
 export const DRIFT_CAP_BY_MATURITY: Record<MaturityStage, InterpretationDrift> = {
   萌芽: 'low',
@@ -14,9 +18,9 @@ export const DRIFT_CAP_BY_MATURITY: Record<MaturityStage, InterpretationDrift> =
 
 export const DRIFT_WEIGHT_HINT_BY_MATURITY: Record<MaturityStage, string> = {
   萌芽:
-    '误解应偏向建设性：协作、生产、礼俗形成；避免分裂、圣战、灭绝性冲突',
+    '误解可表现为执行不到位或善意仪式化；损害须局部、可逆；避免分裂、圣战、灭绝性冲突',
   成长:
-    '可有断章取义，但后果以礼俗分歧、生产调整为主，冲突应可控',
+    '可有断章取义与礼俗分歧，后果以生产调整、小摩擦为主，冲突应可控',
   繁荣:
     '明显误读与派系冲突可发生，但须仍有因果逻辑，勿一步跳入终局',
   神话:
@@ -33,17 +37,17 @@ export const OUTCOME_EXTENSION_TARGET: Record<MaturityStage, number> = {
 
 export const OUTCOME_HINT_BY_MATURITY: Record<MaturityStage, string> = {
   萌芽:
-    'misread 目标约 65%（正向误解为主）：听岔/曲解却歪打正着，促成礼俗、协作、小生产改善；drift 仅 low；extension 约 35%',
+    'misread 目标约 65%；误解倾向为执行不到位或善意仪式化；损害须局部可逆；extension 约 35%',
   成长:
-    'misread 目标约 55%：以礼俗分歧、小摩擦为主，负面生产恶化须避免；extension 约 45%；misread 上限 mid',
+    'misread 目标约 55%；可有礼俗分歧与小摩擦；extension 约 45%；misread 上限 mid',
   繁荣:
     'misread 目标约 75%，须有派系摩擦、仪式僵化或资源波折等可感知代价；extension 约 25%；misread 可至 high',
   神话:
     'misread 主导（约 85%）；extension 约 15%；high/mythic 须写神话凝结或禁忌；仍须满足 mythic 间隔',
 };
 
-/** 萌芽/成长 misread 叙事中的负面生产关键词 */
-export const NEGATIVE_PRODUCTION_KEYWORDS = [
+/** 全局性生产崩溃关键词（萌芽/成长须重试降级） */
+export const GLOBAL_COLLAPSE_KEYWORDS = [
   '收成反不如',
   '谷仓见底',
   '土地渐瘠',
@@ -54,6 +58,24 @@ export const NEGATIVE_PRODUCTION_KEYWORDS = [
   '田间无人问津',
   '收成反比',
   '土地被榨干',
+  '粮食绝收',
+  '大规模死亡',
+  '人口锐减',
+] as const;
+
+/** @deprecated 使用 hasGlobalCollapseNarrative */
+export const NEGATIVE_PRODUCTION_KEYWORDS = GLOBAL_COLLAPSE_KEYWORDS;
+
+/** 局部损害关键词（malign 神谕早期可接受） */
+export const LOCAL_HARM_KEYWORDS = [
+  '局部歉收',
+  '几户受损',
+  '短期缺粮',
+  '一户歉收',
+  '小片田地',
+  '象征性',
+  '暂缓',
+  '畏惧拖延',
 ] as const;
 
 const DRIFT_ORDER: InterpretationDrift[] = ['low', 'mid', 'high', 'mythic'];
@@ -88,13 +110,17 @@ export function computeDriftFloor(overall: number): InterpretationDrift | null {
   return 'high';
 }
 
-export function isAntagonisticOracle(seed: OracleSeed | undefined): boolean {
-  if (!seed) return false;
-  return seed.intensity >= 0.7 || seed.cognitive_operation === 'suppress';
+export function hasGlobalCollapseNarrative(text: string): boolean {
+  return GLOBAL_COLLAPSE_KEYWORDS.some((kw) => text.includes(kw));
 }
 
+/** @deprecated 使用 hasGlobalCollapseNarrative */
 export function hasNegativeProductionNarrative(text: string): boolean {
-  return NEGATIVE_PRODUCTION_KEYWORDS.some((kw) => text.includes(kw));
+  return hasGlobalCollapseNarrative(text);
+}
+
+export function hasLocalHarmNarrative(text: string): boolean {
+  return LOCAL_HARM_KEYWORDS.some((kw) => text.includes(kw));
 }
 
 export function hasConsecutiveMisreads(
@@ -117,6 +143,52 @@ export function allExtensions(
   return tail.every((o) => o === 'extension');
 }
 
+export function buildPolarityOutcomeHint(
+  polarity: OraclePolarity,
+  stage: MaturityStage,
+): string {
+  const early = EARLY_STAGES.includes(stage);
+  if (polarity === 'benign') {
+    return early
+      ? 'benign 神谕：misread 可歪打正着（轮值、节庆、小习惯），但须有曲解/听岔措辞；extension 写积极落实'
+      : 'benign 神谕：misread 可写仪式僵化、派系纷争；extension 写积极落实，可有小代价';
+  }
+  if (polarity === 'malign') {
+    return early
+      ? 'malign 神谕：misread 须表现为执行缩水、对象转移或畏惧拖延，部分削弱害处，禁止扭成全民受益；extension 可写忠实执行但损害须局部可逆'
+      : 'malign 神谕：misread/extension 可写派系狂热执行或过度执行，须有可感知社会代价';
+  }
+  return early
+    ? 'neutral 神谕：misread 写理解偏差与执行变形；后果中性或约束性，损害须局部可逆'
+    : 'neutral 神谕：misread 可有派系解读纷争；extension 写社会按其价值观调整';
+}
+
+export function buildSeverityRetryHint(
+  polarity: OraclePolarity,
+  stage: MaturityStage,
+  narrative: string,
+): string | null {
+  if (!EARLY_STAGES.includes(stage)) return null;
+  if (!hasGlobalCollapseNarrative(narrative)) return null;
+
+  if (polarity === 'benign') {
+    return (
+      '【因果校验】正面神谕不应无理由导致全局生产灾难。' +
+      '请调整叙述使损害局部、可逆，或给出合理因果中间环节；勿翻转 outcome 类型。'
+    );
+  }
+  if (polarity === 'malign') {
+    return (
+      '【损害降级】恶意神谕可产生负面后果，但萌芽/成长阶段禁止绝收、土地板结、大规模死亡。' +
+      '请将损害降为局部、暂时性困难，保持 misread/extension 不变。'
+    );
+  }
+  return (
+    '【损害降级】萌芽/成长阶段禁止全局生产崩溃。' +
+    '请降低损害规模，使其成为局部、可逆的困难。'
+  );
+}
+
 export interface NormalizeOutcomeInput {
   outcome: InterpretationOutcome;
   drift: InterpretationDrift;
@@ -135,9 +207,13 @@ export interface NormalizeOutcomeResult {
 }
 
 export function normalizeOutcome(input: NormalizeOutcomeInput): NormalizeOutcomeResult {
-  let { outcome, drift, causalNarrative, maturityStage } = input;
+  let { outcome, drift, maturityStage } = input;
   let flipped = false;
   let reason: string | undefined;
+
+  const polarity = input.currentOracleSeed
+    ? resolveOraclePolarity(input.currentOracleSeed)
+    : 'neutral';
 
   if (outcome === 'extension') {
     const capped = downgradeDriftToCap(drift, 'low');
@@ -148,35 +224,12 @@ export function normalizeOutcome(input: NormalizeOutcomeInput): NormalizeOutcome
     return { outcome, drift, flipped, reason };
   }
 
-  // misread path — 萌芽/成长：仅拦截负面误解，保留正向误解
-  if (
-    EARLY_STAGES.includes(maturityStage) &&
-    hasConsecutiveMisreads(input.recentOutcomes, 2) &&
-    hasNegativeProductionNarrative(causalNarrative)
-  ) {
-    outcome = 'extension';
-    drift = 'low';
-    flipped = true;
-    reason = '连续负面误解熔断翻转为 extension';
-    return { outcome, drift, flipped, reason };
-  }
-
-  if (
-    EARLY_STAGES.includes(maturityStage) &&
-    hasNegativeProductionNarrative(causalNarrative)
-  ) {
-    outcome = 'extension';
-    drift = 'low';
-    flipped = true;
-    reason = '负面生产叙事翻转为 extension';
-    return { outcome, drift, flipped, reason };
-  }
-
-  if (EARLY_STAGES.includes(maturityStage)) {
+  // misread：benign/neutral 在早期阶段 drift 上限 low；malign 可用阶段上限
+  if (EARLY_STAGES.includes(maturityStage) && polarity !== 'malign') {
     const capped = downgradeDriftToCap(drift, 'low');
     if (capped !== drift) {
       drift = capped;
-      reason = '萌芽/成长正向误解 drift 上限 low';
+      reason = '萌芽/成长 benign/neutral misread drift 上限 low';
     }
   }
 
@@ -219,6 +272,7 @@ export interface OutcomeQuotaInput {
   recentCausalTexts?: string[];
   currentOutcome: InterpretationOutcome;
   currentCausalNarrative: string;
+  currentOraclePolarity?: OraclePolarity;
 }
 
 /** 配比失衡时返回 retry 提示，否则 null */
@@ -230,7 +284,15 @@ export function buildOutcomeRetryHint(input: OutcomeQuotaInput): string | null {
     recentCausalTexts,
     currentOutcome,
     currentCausalNarrative,
+    currentOraclePolarity = 'neutral',
   } = input;
+
+  const severityHint = buildSeverityRetryHint(
+    currentOraclePolarity,
+    maturityStage,
+    currentCausalNarrative,
+  );
+  if (severityHint) return severityHint;
 
   if (
     EARLY_STAGES.includes(maturityStage) &&
@@ -239,7 +301,7 @@ export function buildOutcomeRetryHint(input: OutcomeQuotaInput): string | null {
   ) {
     return (
       '【配比纠偏】近期连续多轮均为 extension。本轮必须产出 misread：' +
-      '写正向误解（听岔/曲解却歪打正着），interpretation_outcome=misread，interpretation_drift=low。'
+      '写理解偏差或执行变形，interpretation_outcome=misread；后果方向须符合神谕极性。'
     );
   }
 
@@ -251,9 +313,13 @@ export function buildOutcomeRetryHint(input: OutcomeQuotaInput): string | null {
     const extensionCount = tail.filter((o) => o === 'extension').length;
     if (extensionCount >= 3 && currentOutcome === 'extension') {
       const floor = computeDriftFloor(maturityOverall) ?? 'mid';
+      const costHint =
+        currentOraclePolarity === 'malign'
+          ? '须写派系狂热、压制或资源损耗等代价'
+          : '须写可感知代价（派系、仪式僵化或资源波折）';
       return (
         `【配比纠偏】近期 extension 过多。本轮必须产出 misread，` +
-        `interpretation_drift 不低于 ${floor}，须写可感知代价（派系、仪式僵化或资源波折）。`
+        `interpretation_drift 不低于 ${floor}，${costHint}。`
       );
     }
   }
@@ -262,19 +328,31 @@ export function buildOutcomeRetryHint(input: OutcomeQuotaInput): string | null {
   const allRecentMisread =
     recentOutcomes.length >= 3 &&
     recentOutcomes.slice(-3).every((o) => o === 'misread');
-  const allRecentNegative =
+  const allRecentCollapse =
     allRecentMisread &&
     recentMisreadTexts.length >= 3 &&
-    recentMisreadTexts.every(hasNegativeProductionNarrative);
+    recentMisreadTexts.every(hasGlobalCollapseNarrative);
 
   if (
-    allRecentNegative &&
+    allRecentCollapse &&
     currentOutcome === 'misread' &&
-    hasNegativeProductionNarrative(currentCausalNarrative)
+    hasGlobalCollapseNarrative(currentCausalNarrative)
   ) {
+    if (currentOraclePolarity === 'benign') {
+      return (
+        '【反螺旋纠偏】近期连续 misread 且全局生产恶化，与 benign 神谕极性不符。' +
+        '请给出合理因果中间环节，或调整叙述使损害局部可逆；可产出 extension 或 misread，勿无理由灾难。'
+      );
+    }
+    if (currentOraclePolarity === 'malign') {
+      return (
+        '【损害降级】近期连续负面后果。本轮可保持 misread，但须将损害降为局部、暂时性，' +
+        '禁止绝收、土地板结或大规模死亡。'
+      );
+    }
     return (
-      '【反螺旋纠偏】近期连续负面误解且生产恶化。本轮优先 extension 或正向 misread（歪打正着），' +
-      '勿再加深粮食/土地灾难。'
+      '【反螺旋纠偏】近期连续全局生产恶化。请降低损害规模或给出合理因果，' +
+      '使困难局部、可逆。'
     );
   }
 

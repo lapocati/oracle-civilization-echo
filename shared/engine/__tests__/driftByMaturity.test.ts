@@ -3,6 +3,7 @@ import {
   DRIFT_CAP_BY_MATURITY,
   OUTCOME_EXTENSION_TARGET,
   buildOutcomeRetryHint,
+  buildSeverityRetryHint,
   computeDriftFloor,
   downgradeDriftToCap,
   hasConsecutiveMisreads,
@@ -90,7 +91,7 @@ describe('normalizeOutcome', () => {
     expect(result.flipped).toBe(false);
   });
 
-  it('flips on consecutive negative misreads in early stages', () => {
+  it('keeps misread on global collapse narrative in early stages (no flip)', () => {
     const result = normalizeOutcome({
       outcome: 'misread',
       drift: 'low',
@@ -99,8 +100,39 @@ describe('normalizeOutcome', () => {
       recentOutcomes: ['misread', 'misread'],
       currentOracleSeed: baseSeed,
     });
-    expect(result.outcome).toBe('extension');
-    expect(result.reason).toContain('连续负面误解');
+    expect(result.outcome).toBe('misread');
+    expect(result.flipped).toBe(false);
+  });
+
+  it('keeps misread on negative production narrative in early stages (no flip)', () => {
+    const result = normalizeOutcome({
+      outcome: 'misread',
+      drift: 'low',
+      causalNarrative: '土地渐瘠，收成反不如前。',
+      maturityStage: '成长',
+      currentOracleSeed: baseSeed,
+    });
+    expect(result.outcome).toBe('misread');
+    expect(result.flipped).toBe(false);
+  });
+
+  it('allows higher drift for malign misread in early stage', () => {
+    const malignSeed: OracleSeed = {
+      ...baseSeed,
+      oracle_text: '血祭方得丰饶',
+      polarity: 'malign',
+      cognitive_operation: 'suppress',
+      intensity: 0.8,
+    };
+    const result = normalizeOutcome({
+      outcome: 'misread',
+      drift: 'mid',
+      causalNarrative: '坊间曲解血祭之谕，各执一词。',
+      maturityStage: '成长',
+      currentOracleSeed: malignSeed,
+    });
+    expect(result.outcome).toBe('misread');
+    expect(result.drift).toBe('mid');
   });
 
   it('keeps misread on consecutive misreads without negative production', () => {
@@ -113,17 +145,6 @@ describe('normalizeOutcome', () => {
       currentOracleSeed: baseSeed,
     });
     expect(result.outcome).toBe('misread');
-  });
-
-  it('flips negative production narrative in early stages', () => {
-    const result = normalizeOutcome({
-      outcome: 'misread',
-      drift: 'low',
-      causalNarrative: '土地渐瘠，收成反不如前。',
-      maturityStage: '成长',
-      currentOracleSeed: baseSeed,
-    });
-    expect(result.outcome).toBe('extension');
   });
 
   it('raises misread drift floor when overall exceeds 50', () => {
@@ -174,7 +195,25 @@ describe('buildOutcomeRetryHint', () => {
     expect(hint).toBeNull();
   });
 
-  it('triggers anti-spiral hint for consecutive negative misreads', () => {
+  it('triggers severity hint for benign oracle with global collapse', () => {
+    const hint = buildSeverityRetryHint(
+      'benign',
+      '萌芽',
+      '土地板结，谷仓见底。',
+    );
+    expect(hint).toContain('因果校验');
+  });
+
+  it('triggers downgrade hint for malign oracle with global collapse in early stage', () => {
+    const hint = buildSeverityRetryHint(
+      'malign',
+      '成长',
+      '土地板结，无人收割。',
+    );
+    expect(hint).toContain('损害降级');
+  });
+
+  it('triggers anti-spiral hint for consecutive global collapse with benign polarity', () => {
     const hint = buildOutcomeRetryHint({
       maturityStage: '成长',
       maturityOverall: 35,
@@ -182,8 +221,9 @@ describe('buildOutcomeRetryHint', () => {
       recentCausalTexts: ['土地渐瘠', '谷仓见底', '收成凋敝'],
       currentOutcome: 'misread',
       currentCausalNarrative: '土地板结，无人收割。',
+      currentOraclePolarity: 'benign',
     });
-    expect(hint).toContain('反螺旋纠偏');
+    expect(hint).toContain('因果校验');
   });
 });
 

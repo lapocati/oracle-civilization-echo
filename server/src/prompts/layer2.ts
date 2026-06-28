@@ -2,7 +2,9 @@ import { CAUSAL_CONTEXT_LIMIT } from '@shared/engine/config.js';
 import {
   buildMaturityDriftBlock,
   buildMaturityOutcomeBlock,
+  buildPolarityOutcomeHint,
 } from '@shared/engine/driftByMaturity.js';
+import { resolveOraclePolarity } from '@shared/engine/oraclePolarity.js';
 import type { CausalChainEntry, MaturityStage, OracleSeed } from '@shared/types.js';
 
 export interface Layer2PromptInput {
@@ -22,7 +24,8 @@ export interface Layer2SilencePromptInput extends Layer2PromptInput {
 
 function formatOracleSeedLine(seed: OracleSeed, label: string): string {
   const weight = seed.weight ?? (seed.isInActiveSlot ? 1.0 : 0.5);
-  return `${label} id=${seed.id} | weight=${weight} | "${seed.oracle_text}" | category=${seed.category} | intensity=${seed.intensity} | scope=${seed.interpretation_scope} | op=${seed.cognitive_operation} | anchor=${seed.value_anchor}`;
+  const polarity = resolveOraclePolarity(seed);
+  return `${label} id=${seed.id} | weight=${weight} | polarity=${polarity} | "${seed.oracle_text}" | category=${seed.category} | intensity=${seed.intensity} | scope=${seed.interpretation_scope} | op=${seed.cognitive_operation} | anchor=${seed.value_anchor}`;
 }
 
 function formatOracleSlots(slots: OracleSeed[]): string {
@@ -93,34 +96,36 @@ const OUTPUT_SCHEMA = `{
 const CAUSAL_RULES = `【causal_narrative 硬性要求】
 - 你是女祭司，向见证者口述因果，不是复读神谕原文。
 - 必须写出可追踪的推导链：点出 1–3 条相关神谕（优先用神谕主题词或 value_anchor 指代，如「礼让之风」「修墙之习」；「那句关于…的谕」每 3 轮最多 1 次，禁止连续使用）。
+- 必须写出至少一个具体的实施动作或社会反应作为因果中间环节（谁如何理解/执行 → 社会反应 → 后果），禁止从神谕直接跳到后果。
 - 每个转折要有逻辑支撑；允许文学化，但禁止空泛诗意。
 - 禁止「由于」「导致」「基于」「认知失调」等学术因果词。
 - 字数 ≤150（含标点）。
 
 【interpretation_outcome 双轨】
-- extension（延伸）：正确领会神谕意图，文明朝神谕方向渐进改善；可有小幅代价（占一点时间），但不得生产崩溃或不可逆恶化。
-- misread（误解）：偏离神谕本意；强度由 interpretation_drift 控制。
+- extension（延伸）：正确领会神谕本意并按其推进；interpretation_drift 必须为 low。
+  - benign 极性：文明遵照神谕，产生积极演变，可有小代价。
+  - malign 极性：文明忠实执行负面指示，产生合乎逻辑的损害（牺牲、压制、损耗），不必立刻崩溃。
+  - neutral 极性：社会按其价值观调整，结果中性或稍显约束。
+- misread（误解）：理解偏差、执行变形；后果由变形后的行为决定；强度由 interpretation_drift 控制。
 
 【extension 叙事规则】
-- 神谕主题须被落实：邻里效仿、礼俗初成、耕作/聚居/互助的小步进展。
-- 用词：领会、效仿、添补、渐渐、自此、轮值、齐心、初成。
-- 禁止「听岔了」「不料」式灾难反转；禁止连番恶化收成/土地。
-- interpretation_drift 必须为 low。
+- 神谕主题须被落实，用词可用：领会、效仿、添补、渐渐、自此、轮值、齐心、初成、奉行、落实、勒令、遵照、严行。
+- benign：邻里效仿、礼俗初成、耕作/聚居/互助的小步进展。
+- malign：勒令执行、献祭、驱逐、压制等忠实落实，须有具体动作与社会反应。
+- 禁止无因果的灾难反转；禁止连番无理由恶化收成/土地。
 
 【misread 叙事规则】
 - 误解表述轮换：曲解、会错意、各自理解、断章取义、穿凿附会、听岔了、各执一词；禁止连续两轮使用「误以为」。
-- 后果须可控、可逆，尤其在萌芽/成长阶段。
+- 须写出曲解/听岔/断章取义等误解措辞，并给出中间实施环节。
+- 后果须可控、可逆，尤其在萌芽/成长阶段（局部损耗可接受，禁止全球崩溃）。
 
-【正向误解（萌芽/成长）】
-- misread 应占比较高；须明确写出曲解/听岔/断章取义等误解措辞。
-- 后果须歪打正着：意外形成轮值、互助、节庆、小习惯或小生产改善。
-- interpretation_drift 仅 low；禁止写成粮食崩溃、土地板结、谷仓见底。
-- 示例：把「休耕」听成「集体祭祀休日」，却意外促成村民凝聚力。
-
-【负面误解（繁荣/神话）】
-- misread 应占主导；须有可感知代价：派系对立、仪式僵化、资源波折、禁忌凝结。
-- interpretation_drift 须匹配阶段下限（繁荣 mid 起，神话 high 起）；high/mythic 须写仪式化或神话凝结。
-- 允许挫折与倒退，但须保留因果出口，勿一步跳入终局灭绝。
+【误解方向（极性 × 阶段）】
+- 萌芽/成长 + benign：misread 可歪打正着（轮值、节庆、小习惯），drift 上限 low。
+- 萌芽/成长 + malign：misread 表现为执行缩水、对象转移、畏惧拖延，部分削弱害处；禁止扭成全民受益。
+- 萌芽/成长 + neutral：misread 写理解偏差与执行变形，后果中性或约束性。
+- 繁荣/神话 + benign：misread 可有仪式僵化、派系纷争、解读过度。
+- 繁荣/神话 + malign：misread/extension 可有派系狂热执行或过度执行，须有可感知代价。
+- 繁荣/神话：misread 应占主导；drift 须匹配阶段下限；high/mythic 须写仪式化或神话凝结。
 
 【句式多样化】
 - 开场从以下范例池中轮换选用：长老们、坊间、祭典前、河畔、田埂上、集市中、夜议时、神谕传至村中、众人商议新旨。
@@ -128,9 +133,12 @@ const CAUSAL_RULES = `【causal_narrative 硬性要求】
 - 本轮开场前 4 字不得与【上轮已用开场】相同；地点式开场（村落里、晨光里等）勿连续两轮。
 - 因果连接词可混用：继而、于是、不料、竟、渐渐、从此、转而、最终、分裂为、汇聚成。
 
-【反螺旋硬规则】
-- 若【近期因果链】已出现粮食短缺/土地板结/收成凋敝，本轮建设型神谕（生产/美德/聚居）优先 extension，叙事须写恢复尝试而非加深灾难。
-- 禁止连续 2 轮以上 misread 且均为生产恶化（除非神谕明显对立/对抗）。
+【反螺旋硬规则（极性感知）】
+- 若【近期因果链】已出现粮食短缺/土地板结/收成凋敝等全局灾难：
+  - benign 神谕：优先 extension 写恢复尝试，勿无理由加深灾难。
+  - malign 神谕：允许延续负面 misread/extension，但损害不得升级为全球崩溃，须局部可逆。
+  - neutral 神谕：降低损害规模，给出合理因果中间环节。
+- 禁止连续多轮 misread 且均为全局生产恶化（除非神谕极性为 malign 且损害已降为局部）。
 
 【反重复硬规则】
 - 禁止复制或改写上一轮 causal_narrative 的整段开头；仅用 ≤30 字概括上轮结局作起点。
@@ -207,10 +215,16 @@ export function buildLayer2Prompt(
   input: Layer2PromptInput,
   currentOracleSeed: OracleSeed,
 ): string {
+  const polarity = resolveOraclePolarity(currentOracleSeed);
+  const polarityHint = buildPolarityOutcomeHint(polarity, input.maturityStage);
   return `你是文明因果叙述者（女祭司口吻）。基于神谕槛位、神谕库与历史因果，生成本轮文明事件。
 
 ${buildLayer2Body(input, `【本轮新神谕】
-${formatOracleSeedLine(currentOracleSeed, '新谕')}`)}`;
+${formatOracleSeedLine(currentOracleSeed, '新谕')}
+
+【本轮神谕极性】${polarity}
+（生成时须据此决定 extension/misread 的后果方向，禁止无视极性强行改善或强行灾难）
+${polarityHint}`)}`;
 }
 
 export function buildLayer2SilencePrompt(input: Layer2SilencePromptInput): string {

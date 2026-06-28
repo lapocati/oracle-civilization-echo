@@ -42,6 +42,9 @@ export type InterpretationDrift = 'low' | 'mid' | 'high' | 'mythic';
 /** extension=正确领会并渐进落实；misread=偏离神谕本意 */
 export type InterpretationOutcome = 'extension' | 'misread';
 
+/** 神谕对村民福祉的倾向：benign=建设/赐福，malign=破坏/压制，neutral=模糊或双向 */
+export type OraclePolarity = 'benign' | 'malign' | 'neutral';
+
 export type MaturityStage = '萌芽' | '成长' | '繁荣' | '神话';
 
 export type MaturityDimension =
@@ -84,6 +87,8 @@ export interface OracleSeed {
   interpretation_scope: InterpretationScope;
   cognitive_operation: CognitiveOperation;
   value_anchor: ValueAnchor;
+  /** 神谕极性；旧存档缺失时由 inferOraclePolarity 回填 */
+  polarity?: OraclePolarity;
   createdAt: number;
   /** Active slot weight 1.0; library entries use 0.5 / 0.2 */
   weight?: OracleWeight;

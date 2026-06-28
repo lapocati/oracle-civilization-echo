@@ -72,4 +72,14 @@ describe('validateLayer2CausalNarratives extension path', () => {
     ];
     expect(() => validateLayer2CausalNarratives(events, context)).not.toThrow();
   });
+
+  it('accepts malign extension narrative with execution connectors', () => {
+    const events = [
+      makeEvent({
+        causal_narrative:
+          '祭典前，长老奉行新降之谕，勒令每户在议事柱前献出第一捧谷物作象征献祭。继而青年遵照严行，几户人家短期缺粮，坊间议论愈烈，众人畏惧更深层的执行，村落气氛一时压抑。',
+      }),
+    ];
+    expect(() => validateLayer2CausalNarratives(events, context)).not.toThrow();
+  });
 });

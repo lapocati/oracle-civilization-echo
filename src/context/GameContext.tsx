@@ -24,6 +24,7 @@ import {
   INITIAL_WORLD_SNAPSHOT_TEXT,
   createInitialWorldMaturity,
 } from '@shared/engine/maturity';
+import { resolveOraclePolarity } from '@shared/engine/oraclePolarity';
 import { isValidFreeOracleInput } from '@shared/engine/oracleInput';
 import {
   OPENING_ORACLE_SPEECH,
@@ -130,19 +131,39 @@ function buildLayer2Fallback(
     `田埂上，人们按${anchor}的指引分工，添补了未尽的劳作，轮值之习自此确立。`,
     `夜议时，长老宣读新旨，众人领会其意，村规在合力中悄然生长。`,
   ];
+  const malignNarratives = [
+    `祭典前，长老听岔了${anchor}之谕，只敢象征性献出一捧谷物，众人畏惧拖延，几户人家短期缺粮。`,
+    `坊间曲解新谕，各执一词，仅勒令弱者迁往荒坡，村落气氛压抑。`,
+    `夜议时，有人穿凿附会新旨，青年畏惧不敢全力执行，礼俗在犹豫中留下局部损耗。`,
+  ];
   const extensionSummaries = [
     `${anchor}被写入村约，礼俗初成。`,
     `众人落实${anchor}，协作成惯例。`,
     `按${anchor}分工，轮值之习确立。`,
     `领会新旨，村规悄然生长。`,
   ];
+  const malignSummaries = [
+    '新谕被畏惧曲解，局部损耗。',
+    '曲解新谕，弱者受压。',
+    '穿凿附会，执行缩水。',
+  ];
+
+  const polarity =
+    !isSilence && options?.currentSeed
+      ? resolveOraclePolarity(options.currentSeed)
+      : 'benign';
+  const useMalign = !isSilence && polarity === 'malign';
 
   const summary = isSilence
     ? '人们开始回头翻找旧的神谕。'
-    : extensionSummaries[roundNumber % extensionSummaries.length]!;
+    : useMalign
+      ? malignSummaries[roundNumber % malignSummaries.length]!
+      : extensionSummaries[roundNumber % extensionSummaries.length]!;
   const narrative = isSilence
     ? silenceNarratives[roundNumber % silenceNarratives.length]!
-    : extensionNarratives[roundNumber % extensionNarratives.length]!;
+    : useMalign
+      ? malignNarratives[roundNumber % malignNarratives.length]!
+      : extensionNarratives[roundNumber % extensionNarratives.length]!;
 
   return {
     events: [
@@ -150,10 +171,12 @@ function buildLayer2Fallback(
         eventSummary: summary,
         misinterpretationRationale: isSilence
           ? '无新谕时，旧谕被延伸为互助生产的日常安排。'
-          : '神谕意图被正确延伸为可执行的日常实践。',
+          : useMalign
+            ? '恶意神谕被畏惧曲解，执行缩水，害处局部可控。'
+            : '神谕意图被正确延伸为可执行的日常实践。',
         isMythicEvent: false,
         causal_narrative: narrative,
-        interpretation_outcome: 'extension',
+        interpretation_outcome: useMalign ? 'misread' : 'extension',
         interpretation_drift: 'low',
         relatedOracleIds: oracleIds.slice(0, Math.max(1, oracleIds.length)),
       },
