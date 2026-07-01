@@ -310,6 +310,48 @@ export interface GenerateNarrativeRequest {
   /** v8.0 */
   worldSnapshotText?: string;
   causalNarrative?: string;
+  /** Pre-generated chronicle suffix (skips chronicle LLM call). */
+  pregeneratedChronicle?: {
+    suffix: string;
+    relatedEventIndex?: number;
+  };
+}
+
+export interface GenerateChronicleRequest {
+  events: [GeneratedEvent, GeneratedEvent];
+  roundNumber: number;
+  isSilenceRound?: boolean;
+}
+
+export interface ChronicleSuffixResponse {
+  suffix: string;
+  relatedEventIndex: number;
+}
+
+export interface ResolvePostLayer2Request {
+  previousSnapshotText?: string | null;
+  activeOracleWindow: OracleSeed[];
+  events: GeneratedEvent[];
+  causalChain?: CausalChainEntry[];
+  roundNumber: number;
+  eventIds: string[];
+  isSilenceRound?: boolean;
+  consecutiveSilenceCount?: number;
+  isMythicRelease: boolean;
+  includeSceneGuide: boolean;
+  currentOracleSeed?: OracleSeed;
+  previousHiddenState?: HiddenState;
+  previousMaturity: WorldMaturity;
+  unlockedPerspectives: string[];
+  latestCausalNarrative: string;
+  recommendExcludeCategories: OracleCategory[];
+}
+
+export interface ResolvePostLayer2Response {
+  snapshot: WorldSnapshot;
+  evalResult: EvaluateStateResponse;
+  layer3: Layer3Response;
+  recommend: RecommendCardsResponse;
 }
 
 export interface SilenceStatusVillagersRequest {

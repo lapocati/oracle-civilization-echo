@@ -664,6 +664,12 @@ export const generateNarrativeRequestSchema = z.object({
   traitDescriptions: z.array(z.string()).optional(),
   worldSnapshotText: z.string().optional(),
   causalNarrative: z.string().optional(),
+  pregeneratedChronicle: z
+    .object({
+      suffix: z.string().min(1),
+      relatedEventIndex: z.number().int().min(0).max(1).optional(),
+    })
+    .optional(),
   flags: z.object({
     villagerCount: z.number().int().min(1).max(3),
     perspectives: z.array(z.string()).min(1),
@@ -685,6 +691,31 @@ export const generateNarrativeRequestSchema = z.object({
     newStage: z.string().optional(),
     titleRationale: z.string().optional(),
   }),
+});
+
+export const generateChronicleRequestSchema = z.object({
+  events: z.tuple([z.any(), z.any()]),
+  roundNumber: z.number().int().min(1),
+  isSilenceRound: z.boolean().optional(),
+});
+
+export const resolvePostLayer2RequestSchema = z.object({
+  previousSnapshotText: z.string().nullable().optional(),
+  activeOracleWindow: z.array(z.any()).max(4),
+  events: z.array(z.any()).min(1).max(2),
+  causalChain: z.array(z.any()).optional(),
+  roundNumber: z.number().int().min(1),
+  eventIds: z.array(z.string()).min(1),
+  isSilenceRound: z.boolean().optional(),
+  consecutiveSilenceCount: z.number().int().min(0).optional(),
+  isMythicRelease: z.boolean(),
+  includeSceneGuide: z.boolean(),
+  currentOracleSeed: z.any().optional(),
+  previousHiddenState: z.record(z.number()).optional(),
+  previousMaturity: z.any(),
+  unlockedPerspectives: z.array(z.string()).min(1),
+  latestCausalNarrative: z.string(),
+  recommendExcludeCategories: z.array(oracleCategorySchema),
 });
 
 export const silenceStatusVillagersRequestSchema = z.object({

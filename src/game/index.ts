@@ -56,6 +56,8 @@ export {
   generateWorldSnapshot,
   evaluateState,
   generateNarrative,
+  generateChronicle,
+  resolvePostLayer2,
   fetchSilenceStatusVillagers,
   fetchMythicEchoVillager,
   recommendCards,

@@ -1,7 +1,20 @@
+import { Agent, fetch as undiciFetch } from 'undici';
+
 import { parseJsonFromLlm } from './parseJson.js';
 
 const BASE_URL = 'https://api.deepseek.com';
 const DEFAULT_TIMEOUT_MS = 60_000;
+
+const deepSeekAgent = new Agent({
+  keepAliveTimeout: 30_000,
+  keepAliveMaxTimeout: 60_000,
+  connections: 10,
+});
+
+export interface ChatCompletionOptions {
+  maxTokens?: number;
+  timeoutMs?: number;
+}
 
 export function getDeepSeekModel(): string {
   return process.env.DEEPSEEK_MODEL ?? 'deepseek-v4-flash';
@@ -27,7 +40,7 @@ interface ChatCompletionResponse {
 
 export async function chatCompletion(
   messages: ChatMessage[],
-  options?: { maxTokens?: number; timeoutMs?: number },
+  options?: ChatCompletionOptions,
 ): Promise<string> {
   const apiKey = getDeepSeekApiKey();
   const controller = new AbortController();
@@ -37,7 +50,7 @@ export async function chatCompletion(
   );
 
   try {
-    const res = await fetch(`${BASE_URL}/chat/completions`, {
+    const res = await undiciFetch(`${BASE_URL}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -51,6 +64,7 @@ export async function chatCompletion(
         response_format: { type: 'json_object' },
       }),
       signal: controller.signal,
+      dispatcher: deepSeekAgent,
     });
 
     const body = (await res.json()) as ChatCompletionResponse;
@@ -72,7 +86,7 @@ export async function chatCompletion(
 
 export async function chatCompletionJson<T>(
   messages: ChatMessage[],
-  options?: { maxTokens?: number; timeoutMs?: number },
+  options?: ChatCompletionOptions,
 ): Promise<T> {
   const raw = await chatCompletion(messages, options);
   return parseJsonFromLlm(raw) as T;
@@ -82,6 +96,7 @@ export async function chatWithRetry<T>(
   buildMessages: (retryHint?: string) => ChatMessage[],
   parse: (raw: unknown) => T,
   maxAttempts = 2,
+  options?: ChatCompletionOptions,
 ): Promise<T> {
   let lastError: Error | undefined;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -92,7 +107,7 @@ export async function chatWithRetry<T>(
             ? `上次输出未通过校验：${lastError.message}。请严格按 JSON schema 修正后重新输出。`
             : '上次输出格式错误或字段不合法，请严格按 JSON schema 输出，不要添加任何额外文字。'
           : undefined;
-      const raw = await chatCompletionJson<unknown>(buildMessages(hint));
+      const raw = await chatCompletionJson<unknown>(buildMessages(hint), options);
       return parse(raw);
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));

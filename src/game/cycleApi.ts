@@ -2,6 +2,7 @@ import type {
   EvaluateStateRequest,
   EvaluateStateResponse,
   GeneratedEvent,
+  GenerateChronicleRequest,
   GenerateEventRequest,
   GenerateNarrativeRequest,
   GenerateWorldSnapshotRequest,
@@ -10,6 +11,9 @@ import type {
   OracleSeed,
   RecommendCardsRequest,
   RecommendCardsResponse,
+  ResolvePostLayer2Request,
+  ResolvePostLayer2Response,
+  ChronicleSuffixResponse,
   VillagerSpeech,
   WorldSnapshot,
 } from '@shared/types';
@@ -60,6 +64,18 @@ export async function generateNarrative(
   body: GenerateNarrativeRequest,
 ): Promise<Layer3Response> {
   return postJson<Layer3Response>('/api/cycle/generate-narrative', body);
+}
+
+export async function generateChronicle(
+  body: GenerateChronicleRequest,
+): Promise<ChronicleSuffixResponse> {
+  return postJson<ChronicleSuffixResponse>('/api/cycle/generate-chronicle', body);
+}
+
+export async function resolvePostLayer2(
+  body: ResolvePostLayer2Request,
+): Promise<ResolvePostLayer2Response> {
+  return postJson<ResolvePostLayer2Response>('/api/cycle/resolve-post-layer2', body);
 }
 
 export async function fetchSilenceStatusVillagers(body: {

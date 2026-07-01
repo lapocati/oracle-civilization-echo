@@ -154,21 +154,28 @@ export async function buildNextCandidates(input: {
   activeWindow: import('@shared/types').OracleSeed[];
   worldSnapshotText: string;
   latestCausalNarrative: string;
+  prefetchedRecommend?: RecommendCardsResponse;
+  card1?: OracleTemplate;
 }): Promise<CandidateCard[]> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const card1 = pickRandomTemplate();
+    const card1 = input.card1 ?? pickRandomTemplate();
     const exclude: OracleCategory[] = [card1.category];
 
     let card2Data: RecommendCardsResponse['card2'];
     let card3Data: RecommendCardsResponse['card3'];
 
     try {
-      const rec = await recommendCards({
-        activeOracleWindow: input.activeWindow,
-        worldSnapshotText: input.worldSnapshotText,
-        latestCausalNarrative: input.latestCausalNarrative,
-        excludeCategories: exclude,
-      });
+      let rec: RecommendCardsResponse;
+      if (input.prefetchedRecommend && attempt === 0 && input.card1) {
+        rec = input.prefetchedRecommend;
+      } else {
+        rec = await recommendCards({
+          activeOracleWindow: input.activeWindow,
+          worldSnapshotText: input.worldSnapshotText,
+          latestCausalNarrative: input.latestCausalNarrative,
+          excludeCategories: exclude,
+        });
+      }
       const normalized = normalizeRecommendData(rec.card2, rec.card3, card1);
       if (!normalized) continue;
       card2Data = normalized.card2;

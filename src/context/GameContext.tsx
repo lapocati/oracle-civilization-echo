@@ -34,17 +34,12 @@ import {
   buildOracleSeed,
   buildWorldStateSnapshot,
   buildCausalChainEntries,
-  computeVillagerCount,
-  isSevereMisread,
   createEmptyOracleLibraryState,
   createInitialHiddenState,
-  evaluateState,
   fetchMythicEchoVillager,
   fetchSilenceStatusVillagers,
   formatChronicleText,
   generateEvent,
-  generateNarrative,
-  generateWorldSnapshot,
   generatedEventsToCivilization,
   getActiveWindow,
   getFixedPerspectives,
@@ -58,9 +53,10 @@ import {
   padEventsForLayer3,
   pickOracleFallbackSpeech,
   pickMythicEchoPerspective,
-  pickPerspectivesForRound,
+  pickRandomTemplate,
   pushOracleSeed,
   resetSeedCounter,
+  resolvePostLayer2,
   shouldIncludeSceneGuide,
   SILENCE_PLAYER_LABEL,
   villagerSpeechesToAppearance,
@@ -523,6 +519,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       layer2Events: GeneratedEvent[];
       libState: OracleLibraryState;
       snapshotText: string;
+      prefetchedRecommend?: import('@shared/types').RecommendCardsResponse;
+      card1Template?: import('../game/oracleTemplates').OracleTemplate;
     }) => {
       const activeWindow = getActiveWindow(input.libState);
       let nextCards = candidateCards;
@@ -531,6 +529,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
           activeWindow,
           worldSnapshotText: input.snapshotText,
           latestCausalNarrative: input.latestCausalNarrative,
+          prefetchedRecommend: input.prefetchedRecommend,
+          card1: input.card1Template,
         });
       } catch {
         nextCards = buildInitialCandidates();
@@ -617,16 +617,43 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
 
       const activeWindow = getActiveWindow(input.libState);
+      const includeSceneGuide = shouldIncludeSceneGuide(
+        input.nextRound,
+        lastSceneGuideRound,
+        hadMythicLastRound,
+      );
+      const card1Template = pickRandomTemplate();
+
       let nextSnapshot: WorldSnapshot;
+      let evalResult: { hiddenState: HiddenState; worldMaturity: WorldMaturity };
+      let layer3: import('@shared/types').Layer3Response;
+      let prefetchedRecommend: import('@shared/types').RecommendCardsResponse | undefined;
+
       try {
-        nextSnapshot = await generateWorldSnapshot({
+        const pipeline = await resolvePostLayer2({
           previousSnapshotText: input.prevSnapshot?.text ?? null,
           activeOracleWindow: activeWindow,
           events: input.layer2.events,
           causalChain: nextChain,
           roundNumber: input.nextRound,
           eventIds: events.map((e) => e.id),
+          isSilenceRound: input.wasSilence,
+          consecutiveSilenceCount: input.wasSilence
+            ? consecutiveSilenceCount + 1
+            : consecutiveSilenceCount,
+          isMythicRelease: mythicRelease,
+          includeSceneGuide,
+          currentOracleSeed: input.currentSeed,
+          previousHiddenState: input.prevHidden,
+          previousMaturity: input.prevMaturity,
+          unlockedPerspectives: [...FIXED_PERSPECTIVES],
+          latestCausalNarrative: narratives[0] ?? '',
+          recommendExcludeCategories: [card1Template.category],
         });
+        nextSnapshot = pipeline.snapshot;
+        evalResult = pipeline.evalResult;
+        layer3 = pipeline.layer3;
+        prefetchedRecommend = pipeline.recommend;
       } catch {
         nextSnapshot = {
           id: `ws-fb-${Date.now()}`,
@@ -636,72 +663,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
           basedOnEventIds: events.map((e) => e.id),
           round: input.nextRound,
         };
-      }
-      setWorldSnapshot(nextSnapshot);
-
-      const includeSceneGuide = shouldIncludeSceneGuide(
-        input.nextRound,
-        lastSceneGuideRound,
-        hadMythicLastRound,
-      );
-
-      let evalResult;
-      try {
-        evalResult = await evaluateState({
-          worldSnapshotText: nextSnapshot.text,
-          events: input.layer2.events,
-          previousHiddenState: input.prevHidden,
-          previousMaturity: input.prevMaturity,
-          roundNumber: input.nextRound,
-          isSilenceRound: input.wasSilence,
-        });
-      } catch {
         evalResult = {
           hiddenState: input.prevHidden,
           worldMaturity: input.prevMaturity,
         };
-      }
-
-      const maturityStageChanged =
-        evalResult.worldMaturity.stage !== input.prevMaturity.stage;
-      const villagerCount = computeVillagerCount(input.layer2.events, {
-        maturityStageChanged,
-      });
-      const perspectives = pickPerspectivesForRound(
-        FIXED_PERSPECTIVES,
-        villagerCount,
-      );
-      const paddedEvents = padEventsForLayer3(input.layer2.events);
-
-      const severeMisread = isSevereMisread(input.layer2.events);
-      let layer3;
-      try {
-        layer3 = await generateNarrative({
-          currentOracleSeed: input.currentSeed,
-          events: paddedEvents,
-          roundNumber: input.nextRound,
-          unlockedPerspectives: [...FIXED_PERSPECTIVES],
-          worldSnapshotText: nextSnapshot.text,
-          causalNarrative: narratives[0],
-          flags: {
-            villagerCount,
-            perspectives,
-            isMythicRelease: mythicRelease,
-            includeSceneGuide,
-            isSilenceRound: input.wasSilence,
-            consecutiveSilenceCount: input.wasSilence
-              ? consecutiveSilenceCount + 1
-              : consecutiveSilenceCount,
-            maturityStageChanged,
-            previousMaturityStage: input.prevMaturity.stage,
-            newMaturityStage: evalResult.worldMaturity.stage,
-            currentMaturityStage: evalResult.worldMaturity.stage,
-            severeMisread,
-          },
-        });
-      } catch {
         layer3 = {
-          villagerSpeeches: perspectives.slice(0, villagerCount).map((p, i) => ({
+          villagerSpeeches: FIXED_PERSPECTIVES.slice(0, 2).map((p, i) => ({
             id: `v-fb-${i}`,
             text: '变化来得比预想更快。',
             perspective: p,
@@ -720,6 +687,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           traitDescriptions: [],
         };
       }
+      setWorldSnapshot(nextSnapshot);
 
       const nextChronicle = [...input.prevChronicle, layer3.chronicle];
       setCurrentVillagers(
@@ -756,6 +724,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         layer2Events: input.layer2.events,
         libState: input.libState,
         snapshotText: nextSnapshot.text,
+        prefetchedRecommend,
+        card1Template,
       });
     },
     [

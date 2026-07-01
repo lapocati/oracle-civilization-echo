@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { OracleSeed, SemanticOrigin } from '@shared/types.js';
 import { chatWithRetry } from '../llm/deepseek.js';
+import { LLM_MAX_TOKENS } from '../llm/tokens.js';
 import { buildLayer1Prompt } from '../prompts/layer1.js';
 import { parseLayer1Output, normalizeRequestSchema } from '../validators/schemas.js';
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
@@ -34,6 +35,8 @@ router.post(
         }
         return parsed;
       },
+      2,
+      { maxTokens: LLM_MAX_TOKENS.oracle },
     );
 
     const origin: SemanticOrigin =

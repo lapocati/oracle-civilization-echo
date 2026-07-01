@@ -23,6 +23,7 @@ import { detectUnmooredComplication } from '@shared/engine/narrativeAnchoring.js
 import { resolveOraclePolarity } from '@shared/engine/oraclePolarity.js';
 
 import { chatWithRetry } from '../llm/deepseek.js';
+import { LLM_MAX_TOKENS } from '../llm/tokens.js';
 
 import { buildLayer2Prompt, buildLayer2SilencePrompt } from '../prompts/layer2.js';
 
@@ -54,8 +55,10 @@ import {
   evaluateStateRequestSchema,
   formatChronicleText,
   generateEventRequestSchema,
+  generateChronicleRequestSchema,
   generateNarrativeRequestSchema,
   generateWorldSnapshotRequestSchema,
+  resolvePostLayer2RequestSchema,
   hiddenStateEvalOutputSchema,
   mythicEchoVillagerRequestSchema,
   oracleSpeechOutputSchema,
@@ -83,6 +86,10 @@ import {
 } from '../validators/narrativeValidation.js';
 
 import { asyncHandler, createId } from '../middleware/errorHandler.js';
+
+import { generateChronicleSuffix } from '../services/chronicleGeneration.js';
+import { generateLayer3Narrative } from '../services/layer3Generation.js';
+import { resolvePostLayer2Pipeline } from '../services/postLayer2Pipeline.js';
 
 const router = Router();
 
@@ -215,6 +222,8 @@ router.post(
           }
           return parsed;
         },
+        2,
+        { maxTokens: LLM_MAX_TOKENS.layer2 },
       );
     } catch (err) {
       console.warn('[Layer2 fallback]', err);
@@ -267,6 +276,8 @@ router.post(
           });
           return parsed;
         },
+        2,
+        { maxTokens: LLM_MAX_TOKENS.snapshot },
       );
 
       snapshot = {
@@ -321,6 +332,8 @@ router.post(
             },
           ],
           (raw) => hiddenStateEvalOutputSchema.parse(raw),
+          2,
+          { maxTokens: LLM_MAX_TOKENS.eval },
         ),
         chatWithRetry(
           (retryHint) => [
@@ -334,6 +347,8 @@ router.post(
             },
           ],
           (raw) => worldMaturityEvalOutputSchema.parse(raw),
+          2,
+          { maxTokens: LLM_MAX_TOKENS.eval },
         ),
       ]);
 
@@ -380,6 +395,8 @@ router.post(
           },
         ],
         (raw) => villagerOutputSchema.parse(raw),
+        2,
+        { maxTokens: LLM_MAX_TOKENS.silence },
       );
 
       const now = Date.now();
@@ -410,6 +427,46 @@ router.post(
 );
 
 router.post(
+  '/generate-chronicle',
+  asyncHandler(async (req, res) => {
+    const body = generateChronicleRequestSchema.parse(req.body);
+    const events = body.events as [GeneratedEvent, GeneratedEvent];
+    const data = await generateChronicleSuffix({
+      events,
+      roundNumber: body.roundNumber,
+      isSilenceRound: body.isSilenceRound === true,
+    });
+    res.json({ ok: true, data });
+  }),
+);
+
+router.post(
+  '/resolve-post-layer2',
+  asyncHandler(async (req, res) => {
+    const body = resolvePostLayer2RequestSchema.parse(req.body);
+    const data = await resolvePostLayer2Pipeline({
+      previousSnapshotText: body.previousSnapshotText ?? null,
+      activeOracleWindow: body.activeOracleWindow as OracleSeed[],
+      events: body.events as GeneratedEvent[],
+      causalChain: body.causalChain ?? [],
+      roundNumber: body.roundNumber,
+      eventIds: body.eventIds,
+      isSilenceRound: body.isSilenceRound === true,
+      consecutiveSilenceCount: body.consecutiveSilenceCount ?? 0,
+      isMythicRelease: body.isMythicRelease,
+      includeSceneGuide: body.includeSceneGuide,
+      currentOracleSeed: body.currentOracleSeed as OracleSeed | undefined,
+      previousHiddenState: body.previousHiddenState as HiddenState | undefined,
+      previousMaturity: body.previousMaturity as WorldMaturity,
+      unlockedPerspectives: body.unlockedPerspectives,
+      latestCausalNarrative: body.latestCausalNarrative,
+      recommendExcludeCategories: body.recommendExcludeCategories,
+    });
+    res.json({ ok: true, data });
+  }),
+);
+
+router.post(
   '/generate-narrative',
   asyncHandler(async (req, res) => {
     const body = generateNarrativeRequestSchema.parse(req.body);
@@ -418,6 +475,22 @@ router.post(
     const worldSnapshotText =
       body.worldSnapshotText?.trim() || '荒原刚有人聚居，人们开始耕作';
     const { roundNumber, flags } = body;
+
+    if (body.pregeneratedChronicle) {
+      const data = await generateLayer3Narrative({
+        currentOracleSeed,
+        events,
+        worldSnapshotText,
+        roundNumber,
+        flags,
+        pregeneratedChronicle: {
+          suffix: body.pregeneratedChronicle.suffix,
+          relatedEventIndex: body.pregeneratedChronicle.relatedEventIndex ?? 0,
+        },
+      });
+      res.json({ ok: true, data });
+      return;
+    }
 
     const {
       villagerCount,
@@ -506,6 +579,8 @@ router.post(
               validateVillagerOutput(parsed.speeches);
               return parsed;
             },
+            2,
+            { maxTokens: LLM_MAX_TOKENS.layer3 },
           ),
         () => ({
           speeches: (
@@ -536,6 +611,8 @@ router.post(
               },
             ],
             (raw) => parseChronicleOutput(raw, roundNumber),
+            2,
+            { maxTokens: LLM_MAX_TOKENS.chronicle },
           ),
         () => ({
           suffix: isSilenceRound
@@ -575,6 +652,8 @@ router.post(
               validateOracleSpeech(parsed.speech);
               return parsed;
             },
+            2,
+            { maxTokens: LLM_MAX_TOKENS.layer3 },
           ),
         () => ({
           speech: isSilenceRound
@@ -643,6 +722,8 @@ router.post(
           validateVillagerOutput(parsed.speeches);
           return parsed;
         },
+        2,
+        { maxTokens: LLM_MAX_TOKENS.mythic },
       );
 
       const s = result.speeches[0]!;

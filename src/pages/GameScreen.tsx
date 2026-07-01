@@ -12,6 +12,7 @@ import CastingBackButton from '../components/CastingBackButton';
 import StatusPanelModal from '../components/StatusPanelModal';
 import ProcessingIndicator from '../components/ProcessingIndicator';
 import RestartConfirmModal from '../components/RestartConfirmModal';
+import DemoExamplesTrigger from '../components/DemoExamplesTrigger';
 import './GameScreen.css';
 
 export default function GameScreen() {
@@ -35,6 +36,7 @@ export default function GameScreen() {
       <CastOracleCTA />
       <StatusPanelModal />
       <RestartConfirmModal />
+      <DemoExamplesTrigger />
     </div>
   );
 }

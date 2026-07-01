@@ -1,0 +1,155 @@
+.demo-examples-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  animation: demo-examples-modal-enter var(--transition-default) ease forwards;
+}
+
+.demo-examples-modal__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 8, 0.65);
+  backdrop-filter: blur(3px);
+  border: none;
+  cursor: pointer;
+}
+
+.demo-examples-modal__panel {
+  position: relative;
+  z-index: 1;
+  width: min(92vw, 28rem);
+  max-height: min(85vh, 36rem);
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 8, 8, 0.92);
+  border: 1px solid rgba(200, 169, 107, 0.28);
+  border-radius: var(--radius-panel);
+  padding: 1.75rem 1.5rem 1.5rem;
+}
+
+.demo-examples-modal__panel::before {
+  content: '';
+  position: absolute;
+  inset: 0.75rem;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top left / 3px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top left / 1px 3px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top right / 3px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) top right / 1px 3px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom left / 3px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom left / 1px 3px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom right / 3px 1px no-repeat,
+    linear-gradient(var(--color-gold-primary), var(--color-gold-primary)) bottom right / 1px 3px no-repeat;
+  opacity: 0.15;
+}
+
+.demo-examples-modal__close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  transition: var(--transition-default);
+}
+
+.demo-examples-modal__close:hover {
+  color: var(--color-gold-primary);
+}
+
+.demo-examples-modal__heading {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--color-gold-primary);
+  letter-spacing: 0.14em;
+  margin: 0 0 0.5rem;
+  text-align: center;
+}
+
+.demo-examples-modal__intro {
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+.demo-examples-modal__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-right: 0.25rem;
+}
+
+.demo-examples-modal__card {
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(200, 169, 107, 0.22);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 0 12px rgba(200, 169, 107, 0.06);
+}
+
+.demo-examples-modal__card-title {
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--color-gold-primary);
+  letter-spacing: 0.08em;
+  margin: 0 0 0.45rem;
+}
+
+.demo-examples-modal__oracles {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--color-text-body);
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+  margin: 0 0 0.55rem;
+}
+
+.demo-examples-modal__detail {
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  color: var(--color-text-body);
+  line-height: 1.5;
+  margin: 0 0 0.35rem;
+}
+
+.demo-examples-modal__detail:last-child {
+  margin-bottom: 0;
+}
+
+.demo-examples-modal__label {
+  display: inline-block;
+  min-width: 2rem;
+  margin-right: 0.35rem;
+  color: var(--color-text-muted);
+}
+
+@keyframes demo-examples-modal-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-examples-modal {
+    animation: none;
+    opacity: 1;
+  }
+}
