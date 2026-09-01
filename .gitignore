@@ -7,4 +7,5 @@ server/.env
 server/node_modules
 .cursor/debug*.log
 .vercel
-.env*
+.env.local
+.env
