@@ -17,7 +17,7 @@ export interface ChatCompletionOptions {
 }
 
 export function getDeepSeekModel(): string {
-  return process.env.DEEPSEEK_MODEL ?? 'deepseek-v4-flash';
+  return process.env.DEEPSEEK_MODEL ?? 'deepseek-chat';
 }
 
 export function getDeepSeekApiKey(): string {
