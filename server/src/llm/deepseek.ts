@@ -17,7 +17,7 @@ export interface ChatCompletionOptions {
 }
 
 export function getDeepSeekModel(): string {
-  return process.env.DEEPSEEK_MODEL ?? 'deepseek-chat';
+  return process.env.DEEPSEEK_MODEL ?? 'deepseek-v4-flash';
 }
 
 export function getDeepSeekApiKey(): string {
@@ -62,6 +62,8 @@ export async function chatCompletion(
         temperature: 0.7,
         max_tokens: options?.maxTokens ?? 4096,
         response_format: { type: 'json_object' },
+        // V4 flash/pro 默认可能进入 thinking；Demo 需要低延迟
+        thinking: { type: 'disabled' },
       }),
       signal: controller.signal,
       dispatcher: deepSeekAgent,

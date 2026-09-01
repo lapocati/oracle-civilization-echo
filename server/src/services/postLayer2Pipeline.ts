@@ -208,21 +208,22 @@ export async function resolvePostLayer2Pipeline(
     }),
   ]);
 
-  const [evalResult, recommend] = await Promise.all([
-    evaluateStateInternal({
-      worldSnapshotText: snapshot.text,
-      events: input.events,
-      previousHiddenState: input.previousHiddenState,
-      previousMaturity: input.previousMaturity,
-      roundNumber: input.roundNumber,
-    }),
-    fetchRecommendCards({
-      activeOracleWindow: input.activeOracleWindow,
-      worldSnapshotText: snapshot.text,
-      latestCausalNarrative: input.latestCausalNarrative,
-      excludeCategories: input.recommendExcludeCategories,
-    }),
-  ]);
+  const evalPromise = evaluateStateInternal({
+    worldSnapshotText: snapshot.text,
+    events: input.events,
+    previousHiddenState: input.previousHiddenState,
+    previousMaturity: input.previousMaturity,
+    roundNumber: input.roundNumber,
+  });
+  const recommendPromise = fetchRecommendCards({
+    activeOracleWindow: input.activeOracleWindow,
+    worldSnapshotText: snapshot.text,
+    latestCausalNarrative: input.latestCausalNarrative,
+    excludeCategories: input.recommendExcludeCategories,
+  });
+
+  // layer3 只依赖 eval；不等 recommend，与之并行以省一波墙钟
+  const evalResult = await evalPromise;
 
   const maturityStageChanged =
     evalResult.worldMaturity.stage !== input.previousMaturity.stage;
@@ -234,26 +235,29 @@ export async function resolvePostLayer2Pipeline(
     villagerCount,
   );
 
-  const layer3 = await generateLayer3Narrative({
-    currentOracleSeed: input.currentOracleSeed,
-    events: paddedEvents,
-    worldSnapshotText: snapshot.text,
-    roundNumber: input.roundNumber,
-    flags: {
-      villagerCount,
-      perspectives,
-      isMythicRelease: input.isMythicRelease,
-      includeSceneGuide: input.includeSceneGuide,
-      isSilenceRound: input.isSilenceRound,
-      consecutiveSilenceCount: input.consecutiveSilenceCount,
-      maturityStageChanged,
-      previousMaturityStage: input.previousMaturity.stage,
-      newMaturityStage: evalResult.worldMaturity.stage,
-      currentMaturityStage: evalResult.worldMaturity.stage,
-      severeMisread: isSevereMisread(input.events),
-    },
-    pregeneratedChronicle: chronicle,
-  });
+  const [layer3, recommend] = await Promise.all([
+    generateLayer3Narrative({
+      currentOracleSeed: input.currentOracleSeed,
+      events: paddedEvents,
+      worldSnapshotText: snapshot.text,
+      roundNumber: input.roundNumber,
+      flags: {
+        villagerCount,
+        perspectives,
+        isMythicRelease: input.isMythicRelease,
+        includeSceneGuide: input.includeSceneGuide,
+        isSilenceRound: input.isSilenceRound,
+        consecutiveSilenceCount: input.consecutiveSilenceCount,
+        maturityStageChanged,
+        previousMaturityStage: input.previousMaturity.stage,
+        newMaturityStage: evalResult.worldMaturity.stage,
+        currentMaturityStage: evalResult.worldMaturity.stage,
+        severeMisread: isSevereMisread(input.events),
+      },
+      pregeneratedChronicle: chronicle,
+    }),
+    recommendPromise,
+  ]);
 
   return { snapshot, evalResult, layer3, recommend };
 }

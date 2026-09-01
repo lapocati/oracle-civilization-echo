@@ -222,7 +222,7 @@ router.post(
           }
           return parsed;
         },
-        2,
+        1,
         { maxTokens: LLM_MAX_TOKENS.layer2 },
       );
     } catch (err) {

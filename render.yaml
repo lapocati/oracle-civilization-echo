@@ -9,6 +9,6 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: DEEPSEEK_MODEL
-        value: deepseek-chat
+        value: deepseek-v4-flash
       - key: DEEPSEEK_API_KEY
         sync: false
