@@ -816,15 +816,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setEventsReady(false);
 
       let currentSeed: OracleSeed;
-      if (semanticOrigin === 'preset') {
-        const template = Object.values(ORACLE_TEMPLATE_MAP).find(
-          (t) => t.oracle_text === playerText,
-        );
-        currentSeed = template
-          ? buildOracleSeed(template, 'preset')
-          : await normalizeOracle(playerText, semanticOrigin);
-      } else {
-        currentSeed = await normalizeOracle(playerText, semanticOrigin);
+      try {
+        if (semanticOrigin === 'preset') {
+          const template = Object.values(ORACLE_TEMPLATE_MAP).find(
+            (t) => t.oracle_text === playerText,
+          );
+          currentSeed = template
+            ? buildOracleSeed(template, 'preset')
+            : await normalizeOracle(playerText, semanticOrigin);
+        } else {
+          currentSeed = await normalizeOracle(playerText, semanticOrigin);
+        }
+      } catch {
+        processingRef.current = false;
+        setCyclePhase('awaiting_oracle');
+        setProcessingMessage('');
+        setLatestOracleSpeech('神谕一时未能抵达。请稍后再试。');
+        setOracleVisualState('speaking');
+        return;
       }
 
       const nextLibState = pushOracleSeed(oracleLibState, currentSeed);
